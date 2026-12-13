@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MkCommander</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div id="app">
+    <header id="topbar">
+        <span class="title">MkCommander</span>
+        <button id="btn-view" title="View file (F3)">View</button>
+        <button id="btn-edit" title="Edit text file (F4)">Edit</button>
+        <button id="btn-copy" title="Copy to other pane (F5)">Copy</button>
+        <button id="btn-move" title="Move to other pane (F6)">Move</button>
+        <button id="btn-mkdir" title="Create folder (F7)">New folder</button>
+        <button id="btn-delete" title="Delete (F8)">Delete</button>
+        <span class="separator"></span>
+        <button id="btn-rename" title="Rename selected item">Rename</button>
+        <button id="btn-multirename" title="Batch rename selected files">Multi-rename</button>
+        <button id="btn-pack" title="Create ZIP archive from selection">Pack ZIP</button>
+        <button id="btn-extract" title="Extract selected archive items">Extract</button>
+        <span class="separator"></span>
+        <button id="btn-find" title="Find files (Alt+F7)">Find</button>
+        <button id="btn-compare" title="Compare files by content">Compare</button>
+        <button id="btn-sync" title="Compare and synchronize directories">Sync</button>
+        <button id="btn-refresh-all" title="Refresh both panes (Ctrl+R)">Refresh</button>
+        <button id="btn-swap" title="Swap panes">Swap panes</button>
+        <span class="separator"></span>
+        <button id="btn-connect" title="Connect to FTP/FTPS/SFTP (Ctrl+F)">Connect</button>
+        <button id="btn-disconnect" title="Disconnect the remote pane" class="secondary hidden">Disconnect</button>
+        <span class="spacer"></span>
+        <button id="btn-hidden" title="Show or hide hidden files" class="secondary">Hidden files</button>
+    </header>
+
+    <main id="panes">
+        <section class="pane" id="pane-left" data-side="left">
+            <div class="pane-toolbar">
+                <select class="drive" title="Select drive"></select>
+                <input class="path-input" type="text" spellcheck="false" title="Current path" />
+                <button class="btn-browse" title="Choose folder">…</button>
+                <button class="btn-up" title="Parent folder (Backspace)">↑</button>
+                <button class="btn-refresh" title="Refresh (Ctrl+R)">↻</button>
+                <input class="filter-input" type="text" spellcheck="false" placeholder="Filter" title="Filter the list" />
+                <span class="pane-remote-badge"></span>
+            </div>
+            <div class="list-header">
+                <div data-col="mark"></div>
+                <div data-col="name">Name</div>
+                <div data-col="ext">Ext</div>
+                <div data-col="size" class="numeric">Size</div>
+                <div data-col="modified">Modified</div>
+            </div>
+            <div class="list-body">
+                <div class="list-spacer">
+                    <div class="list-rows"></div>
+                </div>
+            </div>
+            <div class="preview-panel">
+                <div class="preview-head">
+                    <span class="preview-name"></span>
+                    <span class="preview-encoding hint"></span>
+                    <span class="spacer"></span>
+                    <button class="secondary btn-show-list" title="Close the preview and show the file list">Show file list</button>
+                </div>
+                <div class="preview-content"></div>
+            </div>
+            <div class="list-footer">
+                <span class="selection-info">0 selected</span>
+                <span class="mark-info">0 marked</span>
+                <span class="file-count"></span>
+            </div>
+        </section>
+
+        <section class="pane" id="pane-right" data-side="right">
+            <div class="pane-toolbar">
+                <select class="drive" title="Select drive"></select>
+                <input class="path-input" type="text" spellcheck="false" title="Current path" />
+                <button class="btn-browse" title="Choose folder">…</button>
+                <button class="btn-up" title="Parent folder (Backspace)">↑</button>
+                <button class="btn-refresh" title="Refresh (Ctrl+R)">↻</button>
+                <input class="filter-input" type="text" spellcheck="false" placeholder="Filter" title="Filter the list" />
+                <span class="pane-remote-badge"></span>
+            </div>
+            <div class="list-header">
+                <div data-col="mark"></div>
+                <div data-col="name">Name</div>
+                <div data-col="ext">Ext</div>
+                <div data-col="size" class="numeric">Size</div>
+                <div data-col="modified">Modified</div>
+            </div>
+            <div class="list-body">
+                <div class="list-spacer">
+                    <div class="list-rows"></div>
+                </div>
+            </div>
+            <div class="preview-panel">
+                <div class="preview-head">
+                    <span class="preview-name"></span>
+                    <span class="preview-encoding hint"></span>
+                    <span class="spacer"></span>
+                    <button class="secondary btn-show-list" title="Close the preview and show the file list">Show file list</button>
+                </div>
+                <div class="preview-content"></div>
+            </div>
+            <div class="list-footer">
+                <span class="selection-info">0 selected</span>
+                <span class="mark-info">0 marked</span>
+                <span class="file-count"></span>
+            </div>
+        </section>
+    </main>
+
+    <footer id="functionbar">
+        <button data-key="F3"><b>F3</b>View</button>
+        <button data-key="F4"><b>F4</b>Edit</button>
+        <button data-key="F5"><b>F5</b>Copy</button>
+        <button data-key="F6"><b>F6</b>Move</button>
+        <button data-key="F7"><b>F7</b>New folder</button>
+        <button data-key="F8"><b>F8</b>Delete</button>
+        <button data-key="Alt+F7"><b>Alt+F7</b>Find</button>
+        <button data-key="Ctrl+F"><b>Ctrl+F</b>Connect</button>
+        <span class="spacer"></span>
+        <button data-key="Ctrl+A"><b>Ctrl+A</b>Select all</button>
+        <button data-key="Ctrl+M"><b>Ctrl+M</b>Mark all</button>
+        <button data-key="Space"><b>Space</b>Mark</button>
+    </footer>
+
+    <div id="statusbar">
+        <span class="status-text">Ready</span>
+        <span class="status-extra"></span>
+    </div>
+</div>
+
+<div id="context-menu" class="hidden"></div>
+<dialog id="modal"></dialog>
+<div id="intro-overlay" class="hidden"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

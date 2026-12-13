@@ -1,0 +1,23 @@
+FINAL STATUS: MkCommander Rust + Tauri 2 rewrite COMPLETE
+
+Current state (13 December 2026):
+- Native EXE plus NSIS and MSI installers, no Java/JVM/Electron dependency.
+- 29 Rust tests passing; cargo check reports no errors.
+- Release build verified: EXE, NSIS installer, and MSI installer.
+- Dual-pane local file management, preview (F3), editor (F4), archives,
+  FTP/FTPS/SFTP, search, multi-rename, file/directory compare, and sync.
+- FTP uses EPSV on IPv6 and PASV on IPv4.
+- Remote listings prefer MLSD, fall back to LIST, and report errors instead of
+  silently showing an empty panel.
+- Dialogs stack per openModal() and can be dragged by their title bar.
+- Automatic preview starts off; the first F3 enables it.
+- Text diffs are aligned line by line.
+- DPAPI password encryption and known_hosts/FTPS certificate verification.
+- Documentation: README.md, docs/TECHNICAL.md, docs/DEVIATIONS.md,
+  docs/REWRITE-PLAN.md, AGENTS.md, CONTRIBUTING.md, FINAL_REPORT.md,
+  THIRD-PARTY-NOTICES.md.
+- Java reference project CsCommander left unmodified.
+
+Known limitations: one remote connection, no remote-to-remote transfer or
+resume, SFTP password auth only, 5 MB text diff limit, IPv6 FTP requires EPSV,
+no automated UI tests, unsigned installer.

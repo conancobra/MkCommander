@@ -1,0 +1,948 @@
+:root {
+    --frame: #1d2126;
+    --frame-light: #2b3138;
+    --panel: #3c4249;
+    --panel-alt: #454c55;
+    --row: #3f454d;
+    --row-alt: #3a4048;
+    --row-hover: #4c5560;
+    --row-selected: #5b6673;
+    --text: #e8eaed;
+    --text-dim: #a8afb8;
+    --accent: #f2d66d;
+    --accent-dark: #d4b94f;
+    --active: #7fd18b;
+    --folder: #8ec5ff;
+    --danger: #d9534f;
+    --marked: #ff5f56;
+    --border: #14171b;
+    --row-height: 23px;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    font-family: "Segoe UI", Tahoma, sans-serif;
+    font-size: 13px;
+    background: var(--frame);
+    color: var(--text);
+    user-select: none;
+}
+
+button,
+input,
+select {
+    font-family: inherit;
+    font-size: 12px;
+}
+
+button {
+    background: var(--accent);
+    color: #191c20;
+    border: 1px solid #8a742c;
+    border-radius: 3px;
+    padding: 2px 8px;
+    cursor: pointer;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+button:hover {
+    background: #ffe58a;
+}
+
+button:active {
+    background: var(--accent-dark);
+}
+
+button.secondary {
+    background: var(--frame-light);
+    color: var(--text);
+    border-color: #111;
+    font-weight: 400;
+}
+
+button.secondary:hover {
+    background: #3a414a;
+}
+
+button.danger {
+    background: var(--danger);
+    color: #fff;
+    border-color: #7a2321;
+}
+
+button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+input,
+select {
+    background: #23282e;
+    color: var(--text);
+    border: 1px solid #111;
+    border-radius: 3px;
+    padding: 3px 6px;
+    outline: none;
+}
+
+input:focus,
+select:focus {
+    border-color: var(--accent);
+}
+
+#app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+/* ---------- Top toolbar ---------- */
+#topbar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 6px;
+    background: linear-gradient(#333a42, #262c33);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    min-height: 36px;
+}
+
+#topbar .title {
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.4px;
+    padding: 0 8px 0 2px;
+}
+
+#topbar .separator {
+    width: 1px;
+    height: 22px;
+    background: #16191d;
+    margin: 0 4px;
+}
+
+#topbar button {
+    padding: 3px 8px;
+}
+
+#topbar .spacer {
+    flex: 1;
+}
+
+/* ---------- Panes ---------- */
+#panes {
+    flex: 1;
+    display: flex;
+    gap: 3px;
+    padding: 3px;
+    min-height: 0;
+}
+
+.pane {
+    flex: 1 1 50%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.pane-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    background: var(--frame-light);
+    border-bottom: 1px solid var(--border);
+}
+
+.pane-toolbar .drive {
+    width: 74px;
+    flex: 0 0 auto;
+}
+
+.pane-toolbar .path-input {
+    flex: 1;
+    min-width: 40px;
+}
+
+.pane-toolbar .filter-input {
+    width: 110px;
+    flex: 0 0 auto;
+}
+
+.pane-toolbar button {
+    padding: 2px 6px;
+    min-width: 24px;
+}
+
+.pane-remote-badge {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: #2f5d3b;
+    color: #b8f0c4;
+    display: none;
+    white-space: nowrap;
+}
+
+.pane.remote .pane-remote-badge {
+    display: inline-block;
+}
+
+.pane.remote .pane-toolbar .drive {
+    display: none;
+}
+
+.pane.archive .pane-toolbar .drive {
+    display: none;
+}
+
+/* ---------- File list ---------- */
+.list-header {
+    display: grid;
+    grid-template-columns: 46px minmax(60px, 1fr) 58px 82px 118px;
+    background: #2e343b;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text-dim);
+    flex: 0 0 auto;
+}
+
+.list-header > div {
+    padding: 3px 6px;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-right: 1px solid rgba(0, 0, 0, 0.25);
+}
+
+.list-header > div:last-child {
+    border-right: none;
+}
+
+.list-header > div:hover {
+    background: #3a424b;
+    color: var(--text);
+}
+
+.list-header .sort-asc::after {
+    content: " ▲";
+    color: var(--accent);
+}
+
+.list-header .sort-desc::after {
+    content: " ▼";
+    color: var(--accent);
+}
+
+.list-header .numeric {
+    text-align: right;
+}
+
+.list-body {
+    position: relative;
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background: var(--row);
+    min-height: 0;
+    /* Kein Browser-Fokusring: setActivePane() fokussiert diesen Container,
+       sonst zeichnet WebView2/Chromium einen (gelben) Rahmen um die Liste,
+       dessen Oberkante direkt unter der Sortierleiste sichtbar ist. */
+    outline: none;
+}
+
+/* Auch den Fokus-/Focus-Visible-Ring des User-Agents sicher unterdrücken. */
+.list-body:focus,
+.list-body:focus-visible {
+    outline: none;
+}
+
+.list-spacer {
+    position: relative;
+    width: 100%;
+}
+
+.list-rows {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+}
+
+.file-row {
+    display: grid;
+    grid-template-columns: 46px minmax(60px, 1fr) 58px 82px 118px;
+    height: var(--row-height);
+    line-height: var(--row-height);
+    font-size: 12px;
+    cursor: default;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.file-row:nth-child(even) {
+    background: var(--row-alt);
+}
+
+.file-row:hover {
+    background: var(--row-hover);
+}
+
+/* Nur das aktive Panel zeigt eine markierte/fokussierte Datei. Beim
+   Wechsel per Tab oder Klick setzt setActivePane() die .active-Klasse um,
+   wodurch die Markierung auf der inaktiven Seite automatisch verschwindet. */
+.pane.active .file-row.selected {
+    background: var(--row-selected);
+}
+
+.pane.active .file-row.focused {
+    outline: 1px dotted #dfe5ec;
+    outline-offset: -1px;
+}
+
+.file-row > div {
+    padding: 0 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.file-row .cell-name {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-left: 2px;
+}
+
+.file-row .name-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.file-row.directory .name-text {
+    color: var(--folder);
+    font-weight: 600;
+}
+
+.file-row.marked .name-text {
+    color: var(--marked);
+}
+
+.file-row.marked.directory .name-text {
+    color: #ff8a84;
+}
+
+.mark-box {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    border: 1px solid #20242a;
+    background: #2a2f36;
+    border-radius: 2px;
+}
+
+.file-row.marked .mark-box {
+    background: var(--marked);
+    border-color: #b53c36;
+}
+
+.type-icon {
+    width: 16px;
+    text-align: center;
+    font-size: 12px;
+    flex: 0 0 16px;
+    opacity: 0.9;
+}
+
+.file-row .cell-size {
+    text-align: right;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+}
+
+.file-row .cell-modified {
+    color: var(--text-dim);
+    font-size: 11px;
+}
+
+.empty-hint {
+    padding: 18px;
+    color: var(--text-dim);
+    text-align: center;
+}
+
+/* ---------- Preview ---------- */
+.preview-panel {
+    display: none;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    background: #22262b;
+}
+
+.pane.previewing .list-header,
+.pane.previewing .list-body,
+.pane.previewing .list-footer {
+    display: none;
+}
+
+.pane.previewing .preview-panel {
+    display: flex;
+}
+
+.preview-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 6px;
+    background: var(--frame-light);
+    border-bottom: 1px solid var(--border);
+    flex: 0 0 auto;
+}
+
+.preview-head .preview-name {
+    font-weight: 600;
+    color: var(--accent);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.preview-head .spacer {
+    flex: 1;
+}
+
+.preview-content {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    background: #1b1f24;
+    position: relative;
+}
+
+.preview-content img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    margin: auto;
+}
+
+.preview-content pre {
+    margin: 0;
+    padding: 8px;
+    width: 100%;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #d6dbe1;
+    user-select: text;
+}
+
+.preview-content audio,
+.preview-content video {
+    max-width: 100%;
+    max-height: 100%;
+    margin: auto;
+}
+
+.preview-content canvas {
+    margin: auto;
+    max-width: 100%;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    background: #fff;
+}
+
+.pdf-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px;
+    background: #2b3138;
+    width: 100%;
+    flex: 0 0 auto;
+}
+
+.pdf-stage {
+    flex: 1;
+    overflow: auto;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    width: 100%;
+    padding: 8px;
+}
+
+.preview-note {
+    color: var(--text-dim);
+    padding: 20px;
+    text-align: center;
+}
+
+.preview-error {
+    color: #ff9b95;
+    padding: 20px;
+    text-align: center;
+    max-width: 90%;
+}
+
+/* ---------- Pane footer ---------- */
+.list-footer {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 2px 6px;
+    background: #2e343b;
+    border-top: 1px solid var(--border);
+    color: var(--text-dim);
+    font-size: 11px;
+}
+
+.list-footer .file-count {
+    margin-left: auto;
+}
+
+/* ---------- Global status bar ---------- */
+#statusbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: linear-gradient(#2b3138, #21262c);
+    border-top: 1px solid #0e1114;
+    padding: 4px 8px;
+    min-height: 28px;
+    font-size: 12px;
+    color: var(--text-dim);
+}
+
+#statusbar .status-text {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--accent);
+}
+
+#statusbar .status-extra {
+    color: var(--text-dim);
+    font-size: 11px;
+}
+
+/* ---------- Function key bar ---------- */
+#functionbar {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    background: var(--frame-light);
+    border-top: 1px solid var(--border);
+    overflow-x: auto;
+}
+
+#functionbar button {
+    background: #2a3037;
+    color: var(--text);
+    border: 1px solid #111;
+    font-weight: 400;
+    padding: 4px 9px;
+}
+
+#functionbar button:hover {
+    background: #3a434d;
+}
+
+#functionbar button b {
+    color: var(--accent);
+    margin-right: 3px;
+}
+
+/* ---------- Context menu ---------- */
+#context-menu {
+    position: fixed;
+    z-index: 1000;
+    min-width: 210px;
+    background: #2b3138;
+    border: 1px solid #101317;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+    padding: 3px;
+    border-radius: 3px;
+}
+
+#context-menu.hidden {
+    display: none;
+}
+
+#context-menu .menu-item {
+    padding: 5px 12px;
+    cursor: default;
+    border-radius: 2px;
+    color: var(--text);
+    font-size: 12px;
+    outline: none;
+}
+
+#context-menu .menu-item.focused {
+    background: var(--accent);
+    color: #191c20;
+}
+
+#context-menu .menu-separator {
+    height: 1px;
+    background: #111;
+    margin: 3px 4px;
+}
+
+#context-menu .menu-item.disabled {
+    color: #6b747e;
+    pointer-events: none;
+}
+
+/* ---------- Dialogs ---------- */
+dialog {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid #0e1114;
+    border-radius: 4px;
+    padding: 0;
+    min-width: 380px;
+    max-width: min(900px, 92vw);
+    box-shadow: 0 14px 48px rgba(0, 0, 0, 0.7);
+}
+
+dialog::backdrop {
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.dialog-title {
+    background: linear-gradient(#3a424b, #2b3138);
+    color: var(--accent);
+    font-weight: 700;
+    padding: 8px 12px;
+    border-bottom: 1px solid #111;
+    cursor: move;
+    user-select: none;
+}
+
+/* Während des Ziehens: kein Text markieren, Greif-Cursor. */
+body.dialog-dragging,
+body.dialog-dragging * {
+    user-select: none;
+}
+
+body.dialog-dragging input,
+body.dialog-dragging textarea {
+    user-select: text;
+}
+
+body.dialog-dragging dialog.dragging .dialog-title,
+body.dialog-dragging dialog.dragging {
+    cursor: grabbing;
+}
+
+.dialog-body {
+    padding: 12px;
+    max-height: 70vh;
+    overflow: auto;
+}
+
+.dialog-body p {
+    margin: 0 0 10px;
+    line-height: 1.45;
+}
+
+.dialog-body label {
+    display: block;
+    margin: 8px 0 3px;
+    color: var(--text-dim);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.dialog-body input[type="text"],
+.dialog-body input[type="password"],
+.dialog-body input[type="number"],
+.dialog-body select,
+.dialog-body textarea {
+    width: 100%;
+}
+
+.dialog-body textarea {
+    background: #23282e;
+    color: var(--text);
+    border: 1px solid #111;
+    border-radius: 3px;
+    padding: 5px;
+    font-family: Consolas, monospace;
+    min-height: 70px;
+    resize: vertical;
+}
+
+.dialog-body .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.dialog-body .row > * {
+    flex: 1;
+}
+
+.dialog-body .row > .fixed {
+    flex: 0 0 auto;
+}
+
+.dialog-body .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 0;
+}
+
+.dialog-body .checkbox-row input {
+    width: auto;
+}
+
+.dialog-body .checkbox-row label {
+    margin: 0;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 12px;
+    color: var(--text);
+}
+
+.dialog-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 8px 12px;
+    background: var(--frame-light);
+    border-top: 1px solid #111;
+}
+
+.dialog-buttons .spacer {
+    flex: 1;
+}
+
+/* Sichtbare Tastaturauswahl zwischen den Dialog-Buttons (Pfeiltasten/Tab). */
+.dialog-buttons button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.dialog-message {
+    white-space: pre-wrap;
+    line-height: 1.4;
+}
+
+.dialog-error {
+    color: #ff9b95;
+}
+
+/* Data tables inside dialogs */
+.grid-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.grid-table th {
+    position: sticky;
+    top: 0;
+    background: #2e343b;
+    color: var(--text-dim);
+    text-align: left;
+    padding: 4px 6px;
+    border-bottom: 1px solid #111;
+    font-weight: 400;
+}
+
+.grid-table td {
+    padding: 3px 6px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 340px;
+}
+
+.grid-table tr:hover td {
+    background: #4a525c;
+}
+
+.grid-table td.numeric {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.grid-table .state-identical {
+    color: #8fdca0;
+}
+
+.grid-table .state-different {
+    color: #ffbf69;
+}
+
+.grid-table .state-left,
+.grid-table .state-right {
+    color: #8ec5ff;
+}
+
+.progress-track {
+    height: 14px;
+    background: #181c20;
+    border: 1px solid #111;
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 8px;
+}
+
+.progress-fill {
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, #d4b94f, #ffe58a);
+    transition: width 0.15s linear;
+}
+
+.progress-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.diff-view {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+    height: 60vh;
+    min-height: 220px;
+}
+
+.diff-view pre {
+    flex: 1;
+    overflow: auto;
+    margin: 0;
+    padding: 6px;
+    background: #1b1f24;
+    border: 1px solid #111;
+    font-size: 12px;
+    line-height: 1.45;
+    user-select: text;
+}
+
+.diff-view .diff-line {
+    display: block;
+    white-space: pre;
+}
+
+.diff-view .diff-line.changed {
+    background: #5a2a28;
+    color: #ffd7d4;
+}
+
+/* Fehlende Gegenseite einer eingefügten/gelöschten Zeile. */
+.diff-view .diff-line.placeholder {
+    background: #15181c;
+}
+
+.diff-view .diff-line.placeholder .line-number {
+    color: #3a3f45;
+}
+
+.diff-view .line-number {
+    display: inline-block;
+    width: 42px;
+    color: #6e7781;
+    text-align: right;
+    margin-right: 6px;
+    user-select: none;
+}
+
+/* Diff im Verzeichnis-Sync-Dialog: etwas flacher als in der Datei-Ansicht,
+   damit Tabelle und Diff gemeinsam in den Dialog passen. */
+#sync-diff .diff-view {
+    height: 40vh;
+    min-height: 160px;
+}
+
+/* Splash / intro */
+#intro-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+}
+
+#intro-overlay.hidden {
+    display: none;
+}
+
+#intro-overlay video {
+    max-width: 100%;
+    max-height: 90vh;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+}
+
+::-webkit-scrollbar-track {
+    background: #23282e;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #515a65;
+    border: 2px solid #23282e;
+    border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #66717e;
+}
+
+/* Tooltip-ish hint */
+.hint {
+    color: var(--text-dim);
+    font-size: 11px;
+}
+
+.badge {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: #4a525c;
+    color: var(--text);
+    font-size: 10px;
+    margin-left: 4px;
+}

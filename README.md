@@ -1,0 +1,211 @@
+# MkCommander
+
+MkCommander is a native dual-pane file manager for Windows 10/11 (x64). It is a
+complete rewrite of the JavaFX project **CsCommander** as a Rust + Tauri 2
+application with an HTML/CSS/JavaScript user interface. It needs no Java
+runtime and does not bundle Electron; the UI runs in the system WebView2.
+
+Source code and issue tracker: <https://github.com/conancobra/MkCommander>
+
+## Features
+
+### File management
+
+- Two independent local panels with the classic commander layout.
+- Copy (F5) and move (F6) between panels, create folders (F7), rename (F2),
+  delete (F8/Delete; local files go to the Windows Recycle Bin).
+- Multi-select, independent marks (Space, click the left icon column), select
+  all (Ctrl+A), mark all visible (Ctrl+M).
+- Sort by **Name**, **Ext**, **Size**, or **Modified**. The column and
+  direction are global and remembered across folders and restarts.
+- Drive selector with follow rule: if the other panel already shows the
+  selected drive, its current folder is adopted; otherwise the last folder used
+  on that drive is restored.
+- Path field with direct entry, folder picker, parent button (Backspace/↑) and
+  refresh (Ctrl+R).
+- When leaving a folder, the cursor returns to the folder you came from.
+- Hidden files are shown by default and can be toggled.
+- Swap panes and refresh both panes from the toolbar.
+- Context menu with Open, Open with…, Show in Explorer, View, Edit, Rename,
+  Copy/Move, Delete, Pack ZIP, Extract, Properties, hidden-file toggle, and
+  refresh.
+
+### Preview (F3)
+
+- Automatic preview is **off** at startup; navigating through files shows
+  nothing in the opposite panel until F3 is pressed.
+- F3 on a file opens its preview in the opposite panel and enables automatic
+  preview. Pressing F3 again on a previewed file closes the preview and turns
+  automatic preview off; the next F3 turns it back on and opens the preview.
+- Text preview with encoding detection (UTF-8, UTF-8 BOM, UTF-16, Windows-1252),
+  2 MB limit, read-only; `.bat`/`.cmd` are treated as text.
+- Image preview (PNG, JPEG, GIF, BMP, WebP) using the Tauri asset protocol.
+  Small images keep their natural size, large images are fitted.
+- PDF preview with page navigation and zoom, rendered by the bundled PDF.js.
+- Audio and video playback in the panel with play/pause (Alt+W). Formats the
+  WebView2 cannot decode fall back to the system player.
+- Remote files are downloaded to a temporary file and cached per remote path.
+- Archive entries are not previewed directly; copy them out first.
+
+### Editor (F4)
+
+- Opens text-like files in a plain editor. On Windows, Notepad is preferred.
+- `.bat`, `.cmd`, `.exe`, `.com`, and `.lnk` are **never** executed by F4.
+- Remote files are downloaded to a temporary file, watched for changes, and
+  uploaded back automatically.
+
+### Archives
+
+- Browse ZIP, TAR, TAR.GZ, TAR.BZ2, GZ, and 7z archives in place (read-only).
+- Other formats (RAR, ISO, CAB, …) can be browsed and extracted through an
+  installed 7-Zip or WinRAR command-line tool.
+- Safe extraction with Zip-Slip, absolute-path, drive-path and `..` checks.
+- Extract selected entries, extract a whole ZIP from a local panel, or create a
+  ZIP archive from the selection (local files only). Existing files are not
+  overwritten silently.
+- Nested archives can be opened through a temporary extraction.
+
+### FTP / FTPS / SFTP
+
+- Browse FTP, explicit FTPS, or SFTP in either panel. Only **one** remote
+  connection exists at a time; connecting again reuses the selected panel and
+  resets the previous one.
+- Password authentication; SFTP always verifies the host key against the
+  user's OpenSSH `~/.ssh/known_hosts` file.
+- FTPS verifies the server certificate.
+- FTP uses EPSV (extended passive mode) over IPv6 and classic PASV over IPv4,
+  so servers that reject PASV on IPv6 connections work.
+- Directory listings support both MLSD and LIST; parsing failures are reported
+  instead of showing an empty panel, and an inaccessible `/` falls back to the
+  login directory (`PWD` / `realpath(".")`).
+- Upload and download files and directories with byte progress and a
+  cancel/close action, plus remote mkdir, rename, and recursive delete.
+- Remote delete is permanent and asks for confirmation.
+- Remote-to-remote transfer is intentionally not supported.
+
+If a remote directory cannot be listed, MkCommander shows the server response
+(for example a permission error or an unsupported listing format) instead of an
+empty pane. FTP servers that do not implement EPSV cannot use IPv6 data
+connections; use IPv4 or FTPS in that case.
+
+### Search, rename, compare
+
+- Find files by wildcard name (`*`, `?`, `*.*` = `*`), optionally searching
+  file contents (UTF-8), including directories, with progress and a Stop
+  button. Double-click a result to jump to it.
+- Multi-rename with `[N]`, `[E]`, `[C]`, `[C:n]`, search/replace, live preview,
+  collision validation, and a two-phase apply.
+- Compare files by content (recursive, byte-wise) and inspect a line-based
+  side-by-side diff up to 5 MB. Inserted, removed, or changed lines are
+  highlighted individually; following identical lines stay aligned and equal.
+- Compare and synchronize local directories, or a local directory with a
+  remote directory, with per-row direction and summary. Double-click a file
+  present on both sides to inspect its line differences.
+
+### Miscellaneous
+
+- Success sound after completed operations (bundled MP3 with WebAudio and
+  system-beep fallbacks).
+- Status bar for all actions and modal error dialogs.
+- All internal dialogs can be moved by dragging their title bar; their position
+  is clamped to the visible window area.
+- Window geometry, position, and maximized state are persisted and clamped to
+  visible monitors (minimum 640×420).
+- Optional intro video (`intro.mp4` next to the executable or in the working
+  directory).
+- Dark frame, grey panels, dark toolbars, yellow buttons, green active preview
+  button.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+| --- | --- |
+| Tab | Switch active panel |
+| F2 | Rename |
+| F3 | Preview / close preview |
+| F4 | Edit text file |
+| F5 | Copy to other panel |
+| F6 | Move to other panel |
+| F7 | New folder |
+| F8 / Delete | Delete |
+| Enter | Open / enter folder |
+| Backspace | Parent folder |
+| Space | Mark and move down |
+| Ctrl+A | Select all |
+| Ctrl+M | Mark all visible |
+| Ctrl+R | Refresh active panel |
+| Alt+F7 | Find files |
+| Ctrl+F | Reconnect last remote connection |
+| Alt+W | Play/pause preview media |
+| ← / → | Previous / next panel (when list focused) |
+
+## Download and install
+
+Release builds produce:
+
+- `MkCommander.exe` – standalone executable (WebView2 runtime required, which
+  is present on current Windows 10/11 systems).
+- `MkCommander_1.0.0_x64-setup.exe` – NSIS installer.
+- `MkCommander_1.0.0_x64_en-US.msi` – MSI installer.
+
+Build outputs live under `src-tauri/target/release/` and
+`src-tauri/target/release/bundle/`.
+
+## Build from source
+
+Prerequisites:
+
+- Rust (stable, MSVC toolchain) and the Visual Studio C++ Build Tools with the
+  Windows SDK.
+- Node.js 20+ and npm.
+- WebView2 runtime (preinstalled on Windows 11 and current Windows 10).
+
+```powershell
+npm install
+npm run vendor          # copy pdf.js into src/vendor
+cargo test --manifest-path src-tauri\Cargo.toml
+npm run build           # cargo + Tauri release build, NSIS and MSI
+```
+
+`src/vendor/` is generated from `pdfjs-dist` and is not tracked by Git. Run
+`npm run vendor` after `npm install` and whenever the PDF.js version changes.
+
+During development, `npm run dev` starts the app with hot reload. The frontend
+is plain HTML/CSS/JS; no bundler is involved.
+
+## Configuration and security
+
+Settings are stored as JSON in `%APPDATA%\MkCommander\settings.json`:
+
+- Directories, last folder per drive, sort column and direction.
+- Window position, size, and maximized state.
+- Connection profiles and the last connection.
+
+Passwords are encrypted with the Windows Data Protection API (DPAPI, per user)
+before they are written. They are never stored in plain text unless DPAPI is
+unavailable (then they are explicitly marked `plain:`). This is a deliberate
+improvement over the reference Java application, which stored passwords
+unencrypted in Java Preferences.
+
+The app does not collect telemetry and does not access the network except for
+the remote connections you start.
+
+## Documentation
+
+- [Technical documentation](docs/TECHNICAL.md)
+- [Deviations from the original CsCommander](docs/DEVIATIONS.md)
+- [Rewrite analysis and plan](docs/REWRITE-PLAN.md)
+- [Contributing](CONTRIBUTING.md)
+- [Third-party notices](THIRD-PARTY-NOTICES.md)
+
+## Known limitations
+
+- No remote-to-remote transfer, transfer queue, or resume.
+- Only one remote connection at a time.
+- SFTP supports password authentication only.
+- Text search assumes UTF-8; detailed text comparison is limited to 5 MB.
+- Video formats depend on WebView2 codecs; unsupported formats open in the
+  system player.
+- RAR/ISO/CAB and similar formats need an installed 7-Zip or WinRAR for
+  browsing/extraction.
+- Remote preview caches are not evicted during the session.
