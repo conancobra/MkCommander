@@ -73,8 +73,8 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
 - Password authentication; SFTP always verifies the host key against the
   user's OpenSSH `~/.ssh/known_hosts` file.
 - FTPS verifies the server certificate.
-- FTP uses EPSV (extended passive mode) over IPv6 and classic PASV over IPv4,
-  so servers that reject PASV on IPv6 connections work.
+- FTP and FTPS use EPSV (extended passive mode) over IPv6 and classic PASV
+  over IPv4, so servers that reject PASV on IPv6 connections work.
 - Directory listings support both MLSD and LIST; parsing failures are reported
   instead of showing an empty panel, and an inaccessible `/` falls back to the
   login directory (`PWD` / `realpath(".")`).
@@ -86,7 +86,7 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
 If a remote directory cannot be listed, MkCommander shows the server response
 (for example a permission error or an unsupported listing format) instead of an
 empty pane. FTP servers that do not implement EPSV cannot use IPv6 data
-connections; use IPv4 or FTPS in that case.
+connections; use IPv4 in that case.
 
 ### Search, rename, compare
 
