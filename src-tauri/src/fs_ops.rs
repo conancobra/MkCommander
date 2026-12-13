@@ -1,7 +1,9 @@
 //! Local file listing and file operations.
 
+use std::cmp::Reverse;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use chrono::{Local, TimeZone};
 use serde::Serialize;
@@ -67,14 +69,58 @@ fn format_timestamp(millis: i64) -> String {
     }
 }
 
-pub fn entry_from_path(path: &Path) -> Option<EntryDto> {
-    let metadata = fs::metadata(path).ok()?;
-    let name = util::file_name(path);
+/// Ob Profil-Zeitmessungen (Startup-Analyse) auf stderr geschrieben werden.
+/// Aktivierung: Umgebung `MKCOMMANDER_PROFILE=1` beim Start setzen.
+fn profile_enabled() -> bool {
+    std::env::var_os("MKCOMMANDER_PROFILE").is_some()
+}
+
+fn hidden_from_metadata(metadata: &fs::Metadata, name: &str) -> bool {
+    if name.starts_with('.') {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
+        return metadata.file_attributes() & FILE_ATTRIBUTE_HIDDEN != 0;
+    }
+    #[allow(unreachable_code)]
+    false
+}
+
+/// Baut einen Eintrag aus einem `DirEntry` mit genau einem Metadata-Zugriff.
+///
+/// Anders als `fs::metadata(path)` nutzt `DirEntry::metadata()` auf Windows
+/// die zwischengespeicherten `WIN32_FIND_DATA`-Werte aus dem `read_dir`-Scan
+/// (kein zusätzlicher Stat-Syscall pro Eintrag). Nur für Symlinks wird das
+/// Ziel wie bisher aufgelöst, damit verlinkte Ordner als Ordner erkannt werden.
+fn entry_from_dir_entry(item: &fs::DirEntry) -> Option<EntryDto> {
+    let path = item.path();
+    let name = util::file_name(&path);
+    let link_metadata = item.metadata().ok()?;
+    let is_link = item.file_type().map(|kind| kind.is_symlink()).unwrap_or(false);
+    let metadata = if is_link {
+        fs::metadata(&path).ok()?
+    } else {
+        link_metadata.clone()
+    };
     let directory = metadata.is_dir();
     let modified_ms = util::modified_millis(&metadata);
+    let hidden = hidden_from_metadata(&metadata, &name);
+    let extension = if directory {
+        String::new()
+    } else {
+        util::extension(&name)
+    };
+    let base_name = if directory {
+        name.clone()
+    } else {
+        util::base_name(&name)
+    };
     Some(EntryDto {
         path: Some(path.to_string_lossy().to_string()),
-        name: name.clone(),
+        name,
         directory,
         size: if directory { 0 } else { metadata.len() },
         modified_ms,
@@ -83,43 +129,53 @@ pub fn entry_from_path(path: &Path) -> Option<EntryDto> {
         } else {
             "—".to_string()
         },
-        extension: if directory {
-            String::new()
-        } else {
-            util::extension(&name)
-        },
-        base_name: if directory {
-            name
-        } else {
-            util::base_name(&name)
-        },
-        hidden: util::is_hidden(path),
+        extension,
+        base_name,
+        hidden,
     })
 }
 
-#[tauri::command]
-pub fn list_local(path: String, show_hidden: bool) -> Result<Vec<EntryDto>, String> {
+fn list_local_inner(path: String, show_hidden: bool) -> Result<Vec<EntryDto>, String> {
+    let total_start = Instant::now();
     let directory = PathBuf::from(&path);
     if !directory.is_dir() {
         return Err(format!("Directory does not exist: {path}"));
     }
     let mut entries = Vec::new();
+    let read_start = Instant::now();
     let read = fs::read_dir(&directory).map_err(|error| error.to_string())?;
     for item in read.flatten() {
-        let item_path = item.path();
-        if !show_hidden && util::is_hidden(&item_path) {
+        let Some(entry) = entry_from_dir_entry(&item) else {
+            continue;
+        };
+        if !show_hidden && entry.hidden {
             continue;
         }
-        if let Some(entry) = entry_from_path(&item_path) {
-            entries.push(entry);
-        }
+        entries.push(entry);
     }
-    entries.sort_by(|a, b| {
-        b.directory
-            .cmp(&a.directory)
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-    });
+    let read_elapsed = read_start.elapsed();
+    let sort_start = Instant::now();
+    // Schlüssel werden einmal pro Eintrag berechnet statt bei jedem Vergleich.
+    entries.sort_by_cached_key(|entry| (Reverse(entry.directory), entry.name.to_lowercase()));
+    if profile_enabled() {
+        eprintln!(
+            "[profile] list_local {path:?} entries={} read+metadata={:?} sort={:?} total={:?}",
+            entries.len(),
+            read_elapsed,
+            sort_start.elapsed(),
+            total_start.elapsed()
+        );
+    }
     Ok(entries)
+}
+
+#[tauri::command]
+pub async fn list_local(path: String, show_hidden: bool) -> Result<Vec<EntryDto>, String> {
+    // Async + spawn_blocking: Der (ggf. langsame) Scan blockiert weder den
+    // UI-Thread noch die andere Pane - beide Seiten koennen parallel laden.
+    tauri::async_runtime::spawn_blocking(move || list_local_inner(path, show_hidden))
+        .await
+        .map_err(|error| format!("list_local task failed: {error}"))?
 }
 
 #[cfg(windows)]
@@ -155,22 +211,71 @@ fn volume_label(_root: &str) -> String {
     String::new()
 }
 
-#[tauri::command]
-pub fn list_drives() -> Vec<DriveDto> {
+fn list_drives_inner() -> Vec<DriveDto> {
+    let total_start = Instant::now();
     let mut drives = Vec::new();
     #[cfg(windows)]
     {
-        for letter in b'A'..=b'Z' {
-            let root = format!("{}:\\", letter as char);
-            if Path::new(&root).exists() {
+        use windows_sys::Win32::Storage::FileSystem::GetLogicalDrives;
+        // Bitmaske statt Path::exists() pro Buchstabe: exists() waere ein
+        // Stat-Syscall fuer A: bis Z: und kann an nicht verbundenen
+        // (Netzwerk-/USB-)Laufwerken sekundenlang haengen.
+        let mask = unsafe { GetLogicalDrives() };
+        let letters: Vec<u8> = (0..26u32)
+            .filter(|bit| mask & (1u32 << bit) != 0)
+            .map(|bit| b'A' + bit as u8)
+            .collect();
+        let label_start = Instant::now();
+        // Volume-Labels parallel ermitteln, aber mit Zeitbudget: Ein nicht
+        // verbundenes Netzwerk-/USB-Laufwerk kann in GetVolumeInformationW
+        // sekundenlang haengen. Nach 200 ms wird das Label weggelassen statt
+        // den gesamten App-Start zu blockieren; der Worker-Thread endet
+        // von selbst, sobald der OS-Aufruf zurueckkehrt.
+        let (sender, receiver) = std::sync::mpsc::channel();
+        for (index, letter) in letters.iter().enumerate() {
+            let root = format!("{}:\\", *letter as char);
+            let sender = sender.clone();
+            std::thread::spawn(move || {
                 let label = volume_label(&root);
-                let display = if label.is_empty() {
-                    root.clone()
-                } else {
-                    format!("{root} — {label}")
-                };
-                drives.push(DriveDto { root, label: display });
+                let _ = sender.send((index, label));
+            });
+        }
+        drop(sender);
+        let mut labels = vec![String::new(); letters.len()];
+        let mut received = 0usize;
+        let deadline = Instant::now() + std::time::Duration::from_millis(200);
+        while received < letters.len() {
+            let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+                break;
+            };
+            if remaining.is_zero() {
+                break;
             }
+            match receiver.recv_timeout(remaining) {
+                Ok((index, label)) => {
+                    labels[index] = label;
+                    received += 1;
+                }
+                Err(_) => break,
+            }
+        }
+        if profile_enabled() {
+            eprintln!(
+                "[profile] list_drives candidates={} labels_received={} labels(parallel,timeout=200ms)={:?} total={:?}",
+                letters.len(),
+                received,
+                label_start.elapsed(),
+                total_start.elapsed()
+            );
+        }
+        for (letter, label) in letters.iter().zip(labels) {
+            let root = format!("{}:\\", *letter as char);
+            let display = if label.is_empty() {
+                root.clone()
+            } else {
+                format!("{root} — {label}")
+            };
+            drives.push(DriveDto { root, label: display });
         }
     }
     #[cfg(not(windows))]
@@ -181,6 +286,14 @@ pub fn list_drives() -> Vec<DriveDto> {
         });
     }
     drives
+}
+
+#[tauri::command]
+pub async fn list_drives() -> Result<Vec<DriveDto>, String> {
+    let drives = tauri::async_runtime::spawn_blocking(list_drives_inner)
+        .await
+        .map_err(|error| format!("list_drives task failed: {error}"))?;
+    Ok(drives)
 }
 
 fn validate_name(name: &str) -> Result<String, String> {

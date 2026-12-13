@@ -347,6 +347,16 @@ Events:
 | `search-progress` | `searchId`, `visited`, `matches`, `finished` |
 | `mise-output` | `jobId`, `stream` (`stdout`/`stderr`/`info`), `line` |
 
+Startup profiling: set `MKCOMMANDER_PROFILE=1` before `npm run dev` to print
+`[profile]` timings to stderr. `list_local` reports read+metadata and sort
+phases; `list_drives` reports candidate count and received labels. Volume
+labels are fetched in parallel with a 200 ms budget — a suspended network
+drive (e.g. a sleeping NAS) shows without a label instead of blocking startup
+for seconds. `list_local` uses one metadata access per entry via
+`DirEntry::metadata()` (cached `WIN32_FIND_DATA` on Windows; symlink targets
+are resolved only for links) and a cached sort key. Both panes load in
+parallel; `list_local`/`list_drives` run via `spawn_blocking`.
+
 ## 6. Security
 
 - **Password storage:** DPAPI per Windows user; stored as `dpapi:<base64>`.

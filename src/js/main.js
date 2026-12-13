@@ -56,8 +56,21 @@ class MkCommander {
     }
 
     async start() {
-        this.settings = await invoke("settings_get");
-        this.drives = await invoke("list_drives");
+        // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
+        // localStorage.setItem("mkc-profile", "1") vor dem Start.
+        const profile = window.localStorage?.getItem("mkc-profile") === "1";
+        const profileStart = performance.now();
+        const profileMark = (label) => {
+            if (profile) console.log(`[profile] ${label}: ${Math.round(performance.now() - profileStart)} ms`);
+        };
+
+        // Settings und Laufwerke unabhaengig voneinander parallel laden,
+        // statt sie nacheinander zu erwarten.
+        [this.settings, this.drives] = await Promise.all([
+            invoke("settings_get"),
+            invoke("list_drives"),
+        ]);
+        profileMark("settings+drives");
         const directories = this.settings.directories || {};
         this.sortColumn = directories.sort_column || "name";
         this.sortAsc = (directories.sort_direction || "asc") !== "desc";
@@ -68,6 +81,7 @@ class MkCommander {
         this.rightPane.body.tabIndex = 0;
 
         await this.initializePanes();
+        profileMark("panes initialized");
         this.wireUi();
         this.wireKeyboard();
         await this.listenForProgress();
@@ -84,10 +98,18 @@ class MkCommander {
         const fallback = this.drives[0]?.root || home;
         let left = this.settings.directories.left || home;
         let right = this.settings.directories.right || home;
-        if (!(await invoke("is_directory", { path: left }))) left = fallback;
-        if (!(await invoke("is_directory", { path: right }))) right = fallback;
-        await this.leftPane.navigate(left);
-        await this.rightPane.navigate(right);
+        const [leftOk, rightOk] = await Promise.all([
+            invoke("is_directory", { path: left }),
+            invoke("is_directory", { path: right }),
+        ]);
+        if (!leftOk) left = fallback;
+        if (!rightOk) right = fallback;
+        // Beide Panes parallel laden; das Rust-Backend arbeitet dafuer mit
+        // spawn_blocking, sodass die Scans wirklich gleichzeitig laufen.
+        await Promise.all([
+            this.leftPane.navigate(left),
+            this.rightPane.navigate(right),
+        ]);
         this.leftPane.updateDriveOptions();
         this.rightPane.updateDriveOptions();
         if (this.settings.directories.drives) {
