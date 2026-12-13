@@ -52,7 +52,6 @@ work.
 | Host-key check | `known_hosts` required | `known_hosts` required (`CheckResult::Match`) | Security parity |
 | Authentication | Password | Password | Key/agent auth was not in the original UI |
 | Concurrent connections | One | One | Behaviour preserved |
-| IPv6 data channel | PASV only; IPv6 servers reject it with `425` | EPSV on IPv6, PASV on IPv4 | RFC 2428; keeps IPv4 server compatibility |
 | Directory listing | LIST via Commons Net `listFiles()` | MLSD preferred, LIST fallback, explicit errors | Structured metadata; no silent empty panels |
 | Remote-to-remote | Not supported | Not supported | Carried over limitation |
 | Resume / queue | Not supported | Not supported | Carried over limitation |
