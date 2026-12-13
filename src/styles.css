@@ -946,3 +946,215 @@ body.dialog-dragging dialog.dragging {
     font-size: 10px;
     margin-left: 4px;
 }
+
+/* ---------- mise package manager ---------- */
+dialog.mise-modal {
+    width: min(900px, 94vw);
+    min-width: min(620px, 94vw);
+}
+
+.mise-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 430px;
+}
+
+.mise-statusbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text-dim);
+}
+
+.mise-statusbar .spacer {
+    flex: 1;
+}
+
+.mise-version {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mise-version.installed {
+    color: var(--active);
+}
+
+.mise-version.missing {
+    color: #ff9b95;
+}
+
+.mise-hint {
+    color: var(--text-dim);
+    white-space: nowrap;
+}
+
+.mise-missing {
+    border: 1px solid #111;
+    border-radius: 3px;
+    background: #23282e;
+    padding: 12px;
+}
+
+.mise-missing p {
+    margin: 0 0 8px;
+    line-height: 1.45;
+}
+
+.mise-missing-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.mise-main {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+}
+
+.mise-search-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.mise-search-row input {
+    flex: 1;
+    min-width: 0;
+}
+
+.mise-count {
+    flex: 0 0 auto;
+    color: var(--text-dim);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.mise-packages {
+    height: 230px;
+    overflow-y: auto;
+    background: #23282e;
+    border: 1px solid #111;
+    border-radius: 3px;
+}
+
+.mise-package {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 3px 8px;
+    cursor: pointer;
+    border-bottom: 1px solid #2c333a;
+}
+
+.mise-package:hover {
+    background: #333b44;
+}
+
+.mise-package.selected {
+    background: var(--row-selected);
+}
+
+.mise-package-name {
+    flex: 0 0 170px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.mise-package-desc {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-dim);
+}
+
+.mise-empty {
+    padding: 14px;
+    color: var(--text-dim);
+    line-height: 1.45;
+}
+
+.mise-empty.error {
+    color: #ff9b95;
+}
+
+.mise-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.mise-actions button {
+    font-size: 11px;
+    padding: 3px 8px;
+}
+
+.mise-output-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-dim);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.mise-output-header .spacer {
+    flex: 1;
+}
+
+.mise-running {
+    color: var(--accent);
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.mise-output {
+    height: 140px;
+    margin: 0;
+    padding: 6px 8px;
+    overflow: auto;
+    background: #161a1e;
+    border: 1px solid #111;
+    border-radius: 3px;
+    color: var(--text);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    user-select: text;
+}
+
+.mise-line {
+    display: block;
+}
+
+.mise-line.command {
+    color: var(--accent);
+}
+
+.mise-line.stderr,
+.mise-line.error {
+    color: #ff9b95;
+}
+
+.mise-line.ok {
+    color: var(--active);
+}
+
+.mise-line.warn {
+    color: #e5c07b;
+}
+
+.mise-line.dim {
+    color: var(--text-dim);
+}

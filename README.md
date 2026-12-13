@@ -102,6 +102,20 @@ connections; use IPv4 in that case.
   remote directory, with per-row direction and summary. Double-click a file
   present on both sides to inspect its line differences.
 
+### mise — Global Tool Manager
+
+- **Mise** button at the end of the function bar opens a modal dialog.
+- Live package search while typing (via `mise search` in the Rust backend);
+  results show tool name, description, and URL.
+- Selecting a package and pressing Enter runs `mise use -g <package>`; the CLI
+  output streams into the dialog's console area.
+- One-click actions for `mise upgrade`, `mise install`, `mise outdated`,
+  `mise ls -g`, `mise doctor`, `mise self-update`, `mise prune`, and
+  `mise cache clear` — no typing required. Running commands can be cancelled.
+- If mise is not installed, MkCommander tries to install it automatically
+  (winget, then the official installer). If that fails, it shows a direct link
+  to <https://mise.jdx.dev>.
+
 ### Miscellaneous
 
 - Success sound after completed operations (bundled MP3 with WebAudio and

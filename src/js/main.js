@@ -1,6 +1,7 @@
 // MkCommander frontend application wiring.
 import { convertFileSrc, invoke, listen } from "./api.js";
 import { openModal, promptText, showConfirm, showError, showMessage, modal, isDialogOpen } from "./dialogs.js";
+import { openMiseDialog } from "./mise.js";
 import { Pane } from "./panes.js";
 import {
     basename,
@@ -51,6 +52,7 @@ class MkCommander {
         this.editWatchers = new Map();
         this.saveDirectories = debounce(() => this.persistDirectories(), 500);
         this.contextMenuOpen = false;
+        this.miseStatus = null;
     }
 
     async start() {
@@ -73,6 +75,7 @@ class MkCommander {
         this.setActivePane(this.leftPane);
         this.updateRemoteUi();
         this.setStatus("Ready");
+        this.checkMiseAvailability();
         this.maybeShowIntro();
     }
 
@@ -116,6 +119,7 @@ class MkCommander {
             "btn-connect": () => this.showConnectionDialog(),
             "btn-disconnect": () => this.disconnectRemote(this.remotePane(), { silent: false }),
             "btn-hidden": () => this.toggleHidden(),
+            "btn-mise": () => this.showMiseDialog(),
         };
         for (const [id, handler] of Object.entries(actions)) {
             document.getElementById(id)?.addEventListener("click", handler);
@@ -163,6 +167,25 @@ class MkCommander {
 
     switchPane() {
         this.setActivePane(this.activePane === this.leftPane ? this.rightPane : this.leftPane);
+    }
+
+    showMiseDialog() {
+        openMiseDialog().catch((error) => this.reportError("mise", error));
+    }
+
+    async checkMiseAvailability() {
+        try {
+            const status = await invoke("mise_status");
+            this.miseStatus = status;
+            if (!status?.installed) {
+                const element = document.querySelector("#statusbar .status-text");
+                if (element && element.textContent === "Ready") {
+                    this.setStatus("Ready — mise is not installed. Open Mise to install it.");
+                }
+            }
+        } catch {
+            // mise is optional; a failed probe must not disturb startup.
+        }
     }
 
     refreshBoth() {

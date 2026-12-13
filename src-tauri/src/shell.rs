@@ -137,6 +137,37 @@ pub fn execute_shell_file(path: String) -> Result<(), String> {
     open_shell(path)
 }
 
+/// Opens an http(s) URL in the default browser.
+pub fn open_url(url: &str) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("Only http(s) URLs can be opened.".to_string());
+    }
+    if shell_execute("open", Path::new(url)) {
+        return Ok(());
+    }
+    #[cfg(windows)]
+    {
+        return hidden_command("rundll32.exe")
+            .args(["url.dll,FileProtocolHandler", url])
+            .spawn()
+            .map(|_| ())
+            .map_err(|error| error.to_string());
+    }
+    #[cfg(not(windows))]
+    {
+        let program = if cfg!(target_os = "macos") {
+            "open"
+        } else {
+            "xdg-open"
+        };
+        Command::new(program)
+            .arg(url)
+            .spawn()
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+}
+
 #[tauri::command]
 pub fn system_beep() {
     #[cfg(windows)]

@@ -3,6 +3,7 @@
 mod archive;
 mod dialogs;
 mod fs_ops;
+mod mise;
 mod preview;
 mod remote;
 mod rename;
@@ -112,6 +113,12 @@ pub fn run() {
             shell::open_in_editor,
             shell::execute_shell_file,
             shell::system_beep,
+            mise::mise_status,
+            mise::mise_search,
+            mise::mise_run,
+            mise::mise_cancel,
+            mise::mise_install,
+            mise::mise_open_site,
             sync::scan_local_files,
             sync::sync_copy_local,
             remote::remote_connect,

@@ -69,7 +69,8 @@ MkCommander/
 │     ├─ rename.rs              Multi-rename tokens and two-phase apply
 │     ├─ archive.rs             Archive index, safe extraction, ZIP creation
 │     ├─ preview.rs             Text decoding/encoding, text pair diff
-│     ├─ shell.rs               Shell integration and system beep
+│     ├─ shell.rs               Shell integration, system beep, open_url
+     ├─ mise.rs                mise detection, search, command execution/install
 │     ├─ sync.rs                Local scan, sync selections and copy
 │     ├─ dialogs.rs             Native pickers, home dir, intro video, file stamp
 │     └─ remote/mod.rs          FTP/FTPS/SFTP sessions, transfers, scan/sync
@@ -332,6 +333,10 @@ Groups:
   `remote_temp_path`, remote path helpers.
 - Settings: `settings_get`, `settings_set`, `profile_save`, `profile_delete`,
   `last_connection_get`, `last_connection_save`, `directories_save`.
+- mise: `mise_status`, `mise_search`, `mise_run`, `mise_cancel`,
+  `mise_install`, `mise_open_site`. Only an allowlist of mise subcommands is
+  accepted; output is streamed via the `mise-output` event (`jobId`, `stream`,
+  `line`) and commands run in `spawn_blocking` with cancellation support.
 
 Events:
 
@@ -340,6 +345,7 @@ Events:
 | `transfer-progress` | `current`, `index`, `total`, `doneBytes`, `totalBytes`, `finished` |
 | `remote-progress` | same shape with `operation` (`upload`/`download`) |
 | `search-progress` | `searchId`, `visited`, `matches`, `finished` |
+| `mise-output` | `jobId`, `stream` (`stdout`/`stderr`/`info`), `line` |
 
 ## 6. Security
 
