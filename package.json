@@ -5,9 +5,11 @@
   "description": "MkCommander - native dual-pane file manager",
   "scripts": {
     "tauri": "tauri",
+    "vendor": "node scripts/vendor.mjs",
+    "predev": "npm run vendor",
     "dev": "tauri dev",
-    "build": "tauri build",
-    "vendor": "node scripts/vendor.mjs"
+    "prebuild": "npm run vendor",
+    "build": "tauri build"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.9.0"

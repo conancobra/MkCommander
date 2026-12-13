@@ -26,7 +26,7 @@ Run commands from the project root (the directory containing `package.json`).
 | Task | Command |
 | --- | --- |
 | Install frontend deps | `npm install` |
-| Vendor PDF.js | `npm run vendor` |
+| Vendor PDF.js | `npm run vendor` (also runs automatically before `dev`/`build`) |
 | Rust tests | `cargo test --manifest-path src-tauri\Cargo.toml` |
 | Type-check/compile | `cargo check --manifest-path src-tauri\Cargo.toml` |
 | Run from source | `npm run dev` |

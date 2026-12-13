@@ -162,13 +162,14 @@ Prerequisites:
 
 ```powershell
 npm install
-npm run vendor          # copy pdf.js into src/vendor
+npm run vendor          # optional: dev and build run it automatically
 cargo test --manifest-path src-tauri\Cargo.toml
 npm run build           # cargo + Tauri release build, NSIS and MSI
 ```
 
-`src/vendor/` is generated from `pdfjs-dist` and is not tracked by Git. Run
-`npm run vendor` after `npm install` and whenever the PDF.js version changes.
+`src/vendor/` is generated from `pdfjs-dist` and is not tracked by Git. The
+`predev` and `prebuild` npm scripts refresh it automatically; run
+`npm run vendor` manually only after changing the PDF.js version.
 
 During development, `npm run dev` starts the app with hot reload. The frontend
 is plain HTML/CSS/JS; no bundler is involved.
