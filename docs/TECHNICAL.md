@@ -13,7 +13,9 @@ Cargo, npm and Tauri store it as SemVer `X.Y.0` where `Y` is the hundredths
 count as a plain integer (`3.2.0` displays as `3.02`); the window title
 bar shows program name plus stored form (`MkCommander v3.2.0`, from
 `tauri.conf.json` and reinforced via `setTitle` in `main.js`).
-See `CHANGELOG.md`.
+`node scripts/check-version.mjs` verifies that all version locations
+(Cargo, Tauri config/title, npm + lockfiles, About text, installer names
+in the docs) agree; see `CHANGELOG.md`.
 
 ## 1. Stack and design principles
 

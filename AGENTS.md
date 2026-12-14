@@ -44,8 +44,8 @@ Versioning: the displayed version is `X.YZ` with two fraction digits
 update `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` (version and
 window `title`), `package.json` (and the lockfile root entries), the About
 text in `js/menubar.js`, the `setTitle("MkCommander v…")` call in
-`js/main.js`, the installer file names in the docs, and add a
-`CHANGELOG.md` entry.
+`js/main.js`, the installer file names in the docs, add a
+`CHANGELOG.md` entry, and run `node scripts/check-version.mjs`.
 
 Prerequisites: Rust stable with MSVC, Visual Studio C++ Build Tools + Windows
 SDK, Node.js 20+, WebView2 runtime.
