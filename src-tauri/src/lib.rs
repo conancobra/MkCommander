@@ -12,6 +12,7 @@ mod settings;
 mod shell;
 mod state;
 mod sync;
+mod terminal;
 mod util;
 
 use tauri::{Manager, PhysicalPosition, PhysicalSize, WindowEvent};
@@ -119,6 +120,11 @@ pub fn run() {
             mise::mise_cancel,
             mise::mise_install,
             mise::mise_open_site,
+            terminal::terminal_open,
+            terminal::terminal_write,
+            terminal::terminal_close,
+            terminal::git_exec,
+            terminal::git_context,
             sync::scan_local_files,
             sync::sync_copy_local,
             remote::remote_connect,

@@ -12,6 +12,81 @@ import {
 
 const ROW_HEIGHT = 23;
 
+// Right-hand dropdown entries for the pane Git bar, filtered by the selected
+// base command. Branch/tag entries come from the repository context of the
+// pane directory; without a repository a static "main" fallback is offered.
+function gitRightOptions(commandId, context) {
+    const none = { value: "", label: "(keine)" };
+    const inRepo = Boolean(context?.isRepo);
+    const branches = inRepo && Array.isArray(context.branches) ? context.branches : [];
+    const current = inRepo ? String(context.currentBranch || "") : "";
+    const tags = inRepo && Array.isArray(context.tags) ? context.tags : [];
+    const orderedBranches = [...new Set([current, ...branches].filter(Boolean))];
+    const fallbackBranches = orderedBranches.length ? orderedBranches : ["main"];
+
+    switch (commandId) {
+        case "pull":
+            return [none, ...fallbackBranches.map((name) => ({ value: name, label: name }))];
+        case "push": {
+            const options = [none, ...fallbackBranches.map((name) => ({ value: name, label: name }))];
+            if (current) {
+                options.push({ value: `-u ${current}`, label: `-u ${current}` });
+                for (const other of orderedBranches) {
+                    if (other !== current) {
+                        options.push({ value: `${current}:${other}`, label: `${current}:${other}` });
+                    }
+                }
+            }
+            options.push({ value: "--tags", label: "--tags" });
+            for (const tag of tags) options.push({ value: tag, label: tag });
+            for (const name of fallbackBranches) {
+                options.push({ value: `--delete ${name}`, label: `--delete ${name}` });
+            }
+            return options;
+        }
+        default:
+            // clone, remote add/set-url, fetch, ls-remote: no extra parameter,
+            // so the composed command stays clean.
+            return [none];
+    }
+}
+
+// Composes the argv for the selected Git bar command. `url` may be empty for
+// fetch/pull/push/ls-remote; for pull/push a branch target without a remote
+// gets "origin" inserted, because a bare branch would be read as remote name.
+function buildGitArgs(commandId, url, rightValue) {
+    const value = String(url || "").trim();
+    const tokens = rightValue ? String(rightValue).trim().split(/\s+/).filter(Boolean) : [];
+    switch (commandId) {
+        case "clone":
+            return ["clone", value];
+        case "remote-add":
+            return ["remote", "add", "origin", value];
+        case "remote-set-url":
+            return ["remote", "set-url", "origin", value];
+        case "fetch":
+            return value ? ["fetch", value] : ["fetch"];
+        case "ls-remote":
+            return value ? ["ls-remote", value] : ["ls-remote"];
+        case "pull": {
+            const args = ["pull"];
+            if (value) args.push(value);
+            else if (tokens.length) args.push("origin");
+            args.push(...tokens);
+            return args;
+        }
+        case "push": {
+            if (!tokens.length) return value ? ["push", value] : ["push"];
+            if (tokens[0] === "-u") return ["push", "-u", value || "origin", ...tokens.slice(1)];
+            if (tokens[0] === "--delete") return ["push", value || "origin", ...tokens];
+            if (tokens[0] === "--tags") return ["push", value || "origin", "--tags"];
+            return ["push", value || "origin", ...tokens];
+        }
+        default:
+            return ["clone", value];
+    }
+}
+
 function parentLocal(path) {
     const normalized = String(path || "").replace(/[\\/]+$/, "");
     if (!normalized || /^[A-Za-z]:$/.test(normalized)) return null;
@@ -56,6 +131,12 @@ export class Pane {
         this.pathInput = this.el.querySelector(".path-input");
         this.driveSelect = this.el.querySelector(".drive");
         this.filterInput = this.el.querySelector(".filter-input");
+        this.cloneInput = this.el.querySelector(".clone-input");
+        this.gitCommandSelect = this.el.querySelector(".git-command-select");
+        this.gitOptionSelect = this.el.querySelector(".git-option-select");
+        this.cloning = false;
+        this.gitContext = null;
+        this.gitContextDir = "";
         this.body = this.el.querySelector(".list-body");
         // Programmatisch fokussierbar (nicht per Tab erreichbar), damit
         // setActivePane() und restorePaneFocus() den Tastaturfokus sauber
@@ -151,6 +232,15 @@ export class Pane {
                 this.afterSelectionChanged();
             }
         });
+        this.cloneInput?.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                event.stopPropagation();
+                this.runGitCommand();
+            }
+        });
+        this.gitCommandSelect?.addEventListener("change", () => this.updateGitOptions());
+        this.updateGitOptions();
         this.pathInput.addEventListener("keydown", (event) => {
             if (event.key === "Enter") {
                 event.preventDefault();
@@ -399,6 +489,102 @@ export class Pane {
         this.rebuildView({ preserveKey: null });
         this.updatePathBar();
         this.app.setStatus(`Archive ${result.name}: ${result.fileCount} file(s)${result.truncated ? " (truncated)" : ""}`);
+    }
+
+    async refreshGitContext() {
+        if (this.mode !== "local" || !this.localPath) {
+            this.gitContext = null;
+            this.gitContextDir = "";
+            return;
+        }
+        try {
+            this.gitContext = await invoke("git_context", { cwd: this.localPath });
+        } catch {
+            this.gitContext = null;
+        }
+        this.gitContextDir = this.localPath;
+    }
+
+    // Rebuilds the right-hand dropdown from the selected base command,
+    // fetching branch/tag context for pull/push when the directory changed.
+    async updateGitOptions() {
+        const select = this.gitOptionSelect;
+        if (!select) return;
+        const commandId = this.gitCommandSelect?.value || "clone";
+        if ((commandId === "pull" || commandId === "push")
+            && this.mode === "local" && this.localPath
+            && this.gitContextDir !== this.localPath) {
+            await this.refreshGitContext();
+        }
+        const options = gitRightOptions(commandId, this.gitContext);
+        const previous = select.value;
+        select.innerHTML = options
+            .map((option) => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`)
+            .join("");
+        if (options.some((option) => option.value === previous)) select.value = previous;
+    }
+
+    // Runs the composed Git bar command in this pane's current local
+    // directory. Progress lines arrive via the shared mise-output event
+    // (matched by job id) and are shown in the status bar; on success this
+    // pane refreshes itself (and the clone input is cleared after clone).
+    async runGitCommand() {
+        const input = this.cloneInput;
+        if (!input || this.cloning) return;
+        const commandId = this.gitCommandSelect?.value || "clone";
+        const url = input.value.trim();
+        const rightValue = this.gitOptionSelect?.value || "";
+        if (this.mode !== "local" || !this.localPath) {
+            this.app.setStatus("Git commands are only available in a local directory.", true);
+            return;
+        }
+        const needsUrl = commandId === "clone" || commandId === "remote-add" || commandId === "remote-set-url";
+        if (needsUrl && !url) {
+            this.app.setStatus("Please enter a Git URL first.", true);
+            input.focus({ preventScroll: true });
+            return;
+        }
+        if (url && (/\s/.test(url) || url.startsWith("-"))) {
+            this.app.setStatus("Please enter a valid Git URL.", true);
+            return;
+        }
+        const args = buildGitArgs(commandId, url, rightValue);
+        const directory = this.localPath;
+        const jobId = `git-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        this.cloning = true;
+        input.disabled = true;
+        this.app.setStatus(`Running git ${args.slice(1).join(" ")} in ${directory} …`);
+        this.app.cloneJobs?.set(jobId, (payload) => {
+            if (payload.line) this.app.setStatus(`Git: ${payload.line}`);
+        });
+        try {
+            const result = await invoke("git_exec", { jobId, args, cwd: directory });
+            if (result.success) {
+                if (commandId === "clone") input.value = "";
+                this.gitContextDir = "";
+                if (this.mode === "local" && this.localPath === directory) {
+                    await this.refresh();
+                }
+                this.app.setStatus(`Git finished: git ${args.slice(1).join(" ")}`);
+            } else {
+                const lines = String(result.stderr || result.stdout || "")
+                    .split("\n")
+                    .map((line) => line.trim())
+                    .filter(Boolean);
+                const detail = lines[lines.length - 1] || "";
+                const code = result.exitCode === null || result.exitCode === undefined
+                    ? ""
+                    : ` (exit code ${result.exitCode})`;
+                this.app.setStatus(`Git failed${code}${detail ? `: ${detail}` : ""}`, true);
+            }
+        } catch (error) {
+            this.app.setStatus(`Git failed: ${error?.message || error}`, true);
+        } finally {
+            this.cloning = false;
+            input.disabled = false;
+            this.app.cloneJobs?.delete(jobId);
+            input.focus({ preventScroll: true });
+        }
     }
 
     async refresh(options = {}) {

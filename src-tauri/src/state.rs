@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use crate::archive::ArchiveSession;
 use crate::remote::RemoteConnection;
 use crate::settings::Settings;
+use crate::terminal::TerminalSession;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -14,6 +15,7 @@ pub struct AppState {
     pub remote: Arc<Mutex<Option<RemoteConnection>>>,
     pub archives: Arc<Mutex<HashMap<String, ArchiveSession>>>,
     pub cancellations: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
+    pub terminal: Arc<Mutex<Option<TerminalSession>>>,
 }
 
 impl AppState {
@@ -23,6 +25,7 @@ impl AppState {
             remote: Arc::new(Mutex::new(None)),
             archives: Arc::new(Mutex::new(HashMap::new())),
             cancellations: Arc::new(Mutex::new(HashMap::new())),
+            terminal: Arc::new(Mutex::new(None)),
         }
     }
 

@@ -2,6 +2,7 @@
 import { convertFileSrc, invoke, listen } from "./api.js";
 import { openModal, promptText, showConfirm, showError, showMessage, modal, isDialogOpen } from "./dialogs.js";
 import { openMiseDialog } from "./mise.js";
+import { toggleTerminal } from "./terminal.js";
 import { Pane } from "./panes.js";
 import {
     basename,
@@ -53,6 +54,7 @@ class MkCommander {
         this.saveDirectories = debounce(() => this.persistDirectories(), 500);
         this.contextMenuOpen = false;
         this.miseStatus = null;
+        this.cloneJobs = new Map();
     }
 
     async start() {
@@ -142,6 +144,7 @@ class MkCommander {
             "btn-disconnect": () => this.disconnectRemote(this.remotePane(), { silent: false }),
             "btn-hidden": () => this.toggleHidden(),
             "btn-mise": () => this.showMiseDialog(),
+            "btn-terminal": () => toggleTerminal(this),
         };
         for (const [id, handler] of Object.entries(actions)) {
             document.getElementById(id)?.addEventListener("click", handler);
@@ -403,6 +406,12 @@ class MkCommander {
         await listen("remote-progress", (event) => {
             const payload = event.payload || {};
             this.updateProgress(payload.current, payload.doneBytes, payload.totalBytes, payload.finished);
+        });
+        // Git-clone progress reuses the shared output event channel; each
+        // running clone registers its own handler by job id (see panes.js).
+        await listen("mise-output", (event) => {
+            const payload = event.payload || {};
+            this.cloneJobs?.get(payload.jobId)?.(payload);
         });
         await listen("search-progress", (event) => {
             const payload = event.payload || {};

@@ -71,6 +71,23 @@
                 <span class="mark-info">0 marked</span>
                 <span class="file-count"></span>
             </div>
+            <div class="clone-bar">
+                <select class="git-command-select" title="Git command">
+                    <option value="clone">git clone</option>
+                    <option value="remote-add">git remote add origin</option>
+                    <option value="remote-set-url">git remote set-url origin</option>
+                    <option value="fetch">git fetch</option>
+                    <option value="pull">git pull</option>
+                    <option value="push">git push</option>
+                    <option value="ls-remote">git ls-remote</option>
+                </select>
+                <input class="clone-input" type="text" spellcheck="false" autocomplete="off"
+                    placeholder="Git URL (Enter runs the command in this pane)"
+                    title="Paste a GitHub/Git URL and press Enter to run the selected Git command here" />
+                <select class="git-option-select" title="Matching option / target for the selected command">
+                    <option value="">(keine)</option>
+                </select>
+            </div>
         </section>
 
         <section class="pane" id="pane-right" data-side="right">
@@ -109,6 +126,23 @@
                 <span class="mark-info">0 marked</span>
                 <span class="file-count"></span>
             </div>
+            <div class="clone-bar">
+                <select class="git-command-select" title="Git command">
+                    <option value="clone">git clone</option>
+                    <option value="remote-add">git remote add origin</option>
+                    <option value="remote-set-url">git remote set-url origin</option>
+                    <option value="fetch">git fetch</option>
+                    <option value="pull">git pull</option>
+                    <option value="push">git push</option>
+                    <option value="ls-remote">git ls-remote</option>
+                </select>
+                <input class="clone-input" type="text" spellcheck="false" autocomplete="off"
+                    placeholder="Git URL (Enter runs the command in this pane)"
+                    title="Paste a GitHub/Git URL and press Enter to run the selected Git command here" />
+                <select class="git-option-select" title="Matching option / target for the selected command">
+                    <option value="">(keine)</option>
+                </select>
+            </div>
         </section>
     </main>
 
@@ -126,6 +160,7 @@
         <button data-key="Ctrl+M"><b>Ctrl+M</b>Mark all</button>
         <button data-key="Space"><b>Space</b>Mark</button>
         <button id="btn-mise" class="secondary" title="mise package manager: search, install, and manage global tools"><b>Mise</b>Packages</button>
+        <button id="btn-terminal" class="secondary" title="Toggle integrated terminal in the right pane (Escape closes)">Terminal</button>
     </footer>
 
     <div id="statusbar">

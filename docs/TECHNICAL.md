@@ -337,6 +337,22 @@ Groups:
   `mise_install`, `mise_open_site`. Only an allowlist of mise subcommands is
   accepted; output is streamed via the `mise-output` event (`jobId`, `stream`,
   `line`) and commands run in `spawn_blocking` with cancellation support.
+- Terminal/Git: `terminal_open`, `terminal_write`, `terminal_close`,
+  `git_exec`, `git_context`. `git_exec` runs an allowlisted composed Git
+  command (single argv entries, no shell) in the target pane's directory via
+  the shared process runner and streams progress on `mise-output` matched by
+  job id; `git_context` reports current branch/branches/tags for the dynamic
+  option dropdown. The three-part Git bars live at the bottom of each pane
+  (`clone-bar` in `index.html`, composed in `panes.js`). One
+  persistent PowerShell session (`terminal.rs`, stored in `AppState`) whose
+  stdout/stderr reuse the mise reader helpers and stream via the
+  `terminal-output` event. The shared console component lives in
+  `src/js/terminal.js` (`createConsole`) and is used by both the mise dialog
+  and the terminal view. The terminal panel is moved into the currently
+  active pane (`app.activePane`, left or right) on open and its directory is
+  passed as `cwd`; toggling only adds a `terminal-open` class to that pane;
+  panel focus/keyboard logic is unchanged (Escape closes the view when no
+  dialog is open).
 
 Events:
 

@@ -104,7 +104,7 @@ struct MiseOutputEvent {
 }
 
 #[derive(Default)]
-struct OutputBuffer {
+pub(crate) struct OutputBuffer {
     text: String,
     truncated: bool,
 }
@@ -135,7 +135,7 @@ fn executable_name() -> &'static str {
     }
 }
 
-fn find_in_path(name: &str) -> Option<PathBuf> {
+pub(crate) fn find_in_path(name: &str) -> Option<PathBuf> {
     let path = env::var_os("PATH")?;
     env::split_paths(&path)
         .map(|directory| directory.join(name))
@@ -382,7 +382,7 @@ fn validate_args(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-fn terminate(child: &mut Child) {
+pub(crate) fn terminate(child: &mut Child) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -400,7 +400,14 @@ fn terminate(child: &mut Child) {
     let _ = child.wait();
 }
 
-fn emit_output(app: &AppHandle, job_id: &str, stream: &str, buffer: &Arc<Mutex<OutputBuffer>>, bytes: &[u8]) {
+pub(crate) fn emit_output(
+    event: &'static str,
+    app: &AppHandle,
+    job_id: &str,
+    stream: &str,
+    buffer: &Arc<Mutex<OutputBuffer>>,
+    bytes: &[u8],
+) {
     let raw = String::from_utf8_lossy(bytes);
     let line = strip_ansi(&raw).trim_end().to_string();
     if line.is_empty() {
@@ -410,7 +417,7 @@ fn emit_output(app: &AppHandle, job_id: &str, stream: &str, buffer: &Arc<Mutex<O
         buffer.push(&line);
     }
     let _ = app.emit(
-        "mise-output",
+        event,
         MiseOutputEvent {
             job_id: job_id.to_string(),
             stream: stream.to_string(),
@@ -419,7 +426,8 @@ fn emit_output(app: &AppHandle, job_id: &str, stream: &str, buffer: &Arc<Mutex<O
     );
 }
 
-fn spawn_reader<R: Read + Send + 'static>(
+pub(crate) fn spawn_reader<R: Read + Send + 'static>(
+    event: &'static str,
     reader: R,
     app: AppHandle,
     job_id: String,
@@ -437,13 +445,13 @@ fn spawn_reader<R: Read + Send + 'static>(
                     for &byte in &chunk[..count] {
                         if byte == b'\n' || byte == b'\r' {
                             if !pending.is_empty() {
-                                emit_output(&app, &job_id, stream, &buffer, &pending);
+                                emit_output(event, &app, &job_id, stream, &buffer, &pending);
                                 pending.clear();
                             }
                         } else {
                             pending.push(byte);
                             if pending.len() >= 8192 {
-                                emit_output(&app, &job_id, stream, &buffer, &pending);
+                                emit_output(event, &app, &job_id, stream, &buffer, &pending);
                                 pending.clear();
                             }
                         }
@@ -453,7 +461,7 @@ fn spawn_reader<R: Read + Send + 'static>(
             }
         }
         if !pending.is_empty() {
-            emit_output(&app, &job_id, stream, &buffer, &pending);
+            emit_output(event, &app, &job_id, stream, &buffer, &pending);
         }
     })
 }
@@ -465,7 +473,21 @@ fn run_process(
     args: &[String],
     cancel: Arc<AtomicBool>,
 ) -> Result<MiseResult, String> {
+    run_process_with_cwd(app, job_id, program, args, cancel, None)
+}
+
+pub(crate) fn run_process_with_cwd(
+    app: &AppHandle,
+    job_id: &str,
+    program: &Path,
+    args: &[String],
+    cancel: Arc<AtomicBool>,
+    cwd: Option<&Path>,
+) -> Result<MiseResult, String> {
     let mut command = base_command(program);
+    if let Some(directory) = cwd {
+        command.current_dir(directory);
+    }
     command
         .args(args)
         .stdout(Stdio::piped())
@@ -484,6 +506,7 @@ fn run_process(
     let stdout_buffer = Arc::new(Mutex::new(OutputBuffer::default()));
     let stderr_buffer = Arc::new(Mutex::new(OutputBuffer::default()));
     let stdout_reader = spawn_reader(
+        "mise-output",
         stdout,
         app.clone(),
         job_id.to_string(),
@@ -491,6 +514,7 @@ fn run_process(
         stdout_buffer.clone(),
     );
     let stderr_reader = spawn_reader(
+        "mise-output",
         stderr,
         app.clone(),
         job_id.to_string(),

@@ -2,10 +2,10 @@
 // streaming output console. The Rust side owns all process execution.
 import { invoke, listen } from "./api.js";
 import { openModal, showConfirm } from "./dialogs.js";
+import { createConsole } from "./terminal.js";
 import { debounce, escapeHtml } from "./util.js";
 
 const INSTALL_URL = "https://mise.jdx.dev";
-const MAX_OUTPUT_LINES = 2000;
 
 const state = {
     dialog: null,
@@ -20,6 +20,7 @@ const state = {
     running: null,
     autoInstallTried: false,
     listener: null,
+    console: null,
 };
 
 const BODY_HTML = `
@@ -120,24 +121,11 @@ function hideMissing() {
 }
 
 function clearOutput() {
-    if (!state.el) return;
-    state.el.output.textContent = "";
+    state.console?.clear();
 }
 
 function appendLine(text, kind = "stdout") {
-    if (!state.el) return;
-    const value = String(text ?? "");
-    if (!value) return;
-    const pre = state.el.output;
-    const atBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 12;
-    const line = document.createElement("span");
-    line.className = `mise-line ${kind}`;
-    line.textContent = `${value}\n`;
-    pre.appendChild(line);
-    while (pre.childElementCount > MAX_OUTPUT_LINES) {
-        pre.removeChild(pre.firstElementChild);
-    }
-    if (atBottom) pre.scrollTop = pre.scrollHeight;
+    state.console?.append(text, kind);
 }
 
 function updateRunningUi() {
@@ -427,6 +415,7 @@ function setup(dialog, finish, body) {
         cancel: body.querySelector("#mise-cancel"),
         clear: body.querySelector("#mise-clear"),
     };
+    state.console = createConsole(state.el.output);
 
     state.searchDebounce = debounce(() => {
         if (!state.el) return;
@@ -509,6 +498,7 @@ function setup(dialog, finish, body) {
         state.searchSeq += 1;
         state.dialog = null;
         state.el = null;
+        state.console = null;
         state.packages = [];
         state.selected = -1;
         state.query = "";

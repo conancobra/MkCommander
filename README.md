@@ -116,6 +116,22 @@ connections; use IPv4 in that case.
   (winget, then the official installer). If that fails, it shows a direct link
   to <https://mise.jdx.dev>.
 
+### Integrated terminal
+
+- **Terminal** button in the function bar (next to Mise) toggles a terminal
+  view in the currently active pane (left or right, following the active
+  panel focus); clicking again or pressing Escape closes it in that pane and
+  returns to the file list.
+- The terminal starts a PowerShell session in the active pane's current
+  directory and executes real shell commands. Input history is available with
+  the arrow keys.
+- Each pane has a compact Git bar at its bottom: base command dropdown
+  (`git clone`, `git remote add/set-url origin`, `git fetch`, `git pull`,
+  `git push`, `git ls-remote`), URL field, and a matching options/target
+  dropdown (branches/tags for pull/push, `(keine)` elsewhere). Enter runs the
+  composed command in that pane's directory; progress and errors appear in
+  the status bar and the pane refreshes when finished.
+
 ### Miscellaneous
 
 - Success sound after completed operations (bundled MP3 with WebAudio and

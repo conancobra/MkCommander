@@ -1158,3 +1158,124 @@ dialog.mise-modal {
 .mise-line.dim {
     color: var(--text-dim);
 }
+
+/* ---------- Integrated terminal (right pane) ---------- */
+.terminal-panel {
+    display: none;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    background: #22262b;
+}
+
+.pane.terminal-open {
+    /* Die Klasse wechselt allein die rechte Pane auf die Terminal-Ansicht. */
+}
+
+.pane.terminal-open .list-header,
+.pane.terminal-open .list-body,
+.pane.terminal-open .list-footer,
+.pane.terminal-open .preview-panel {
+    display: none;
+}
+
+.pane.terminal-open .terminal-panel {
+    display: flex;
+}
+
+.terminal-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 6px;
+    background: var(--frame-light);
+    border-bottom: 1px solid var(--border);
+    flex: 0 0 auto;
+}
+
+.terminal-head .spacer {
+    flex: 1;
+}
+
+.terminal-title {
+    font-weight: 600;
+    color: var(--accent);
+}
+
+.terminal-cwd {
+    color: var(--text-dim);
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.terminal-output {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+}
+
+.terminal-input-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    background: var(--frame-light);
+    border-top: 1px solid #111;
+    flex: 0 0 auto;
+}
+
+.terminal-prompt {
+    color: var(--accent);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+}
+
+.terminal-input {
+    flex: 1;
+    min-width: 0;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    user-select: text;
+}
+
+/* ---------- Git clone bar (bottom of each pane) ---------- */
+.clone-bar {
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    background: var(--frame-light);
+    border-top: 1px solid var(--border);
+    flex: 0 0 auto;
+}
+
+.git-command-select {
+    flex: 0 1 152px;
+    min-width: 0;
+    font-size: 12px;
+}
+
+.git-option-select {
+    flex: 0 1 132px;
+    min-width: 0;
+    font-size: 12px;
+}
+
+.clone-input {
+    flex: 1;
+    min-width: 60px;
+    font-size: 12px;
+    user-select: text;
+}
+
+.clone-input:disabled {
+    opacity: 0.6;
+}
+
+.pane.previewing .clone-bar,
+.pane.terminal-open .clone-bar {
+    display: none;
+}
