@@ -282,7 +282,11 @@ Thin wrapper over `window.__TAURI__.core.invoke`.
 - F3 preview toggle semantics and automatic-preview state (off at startup,
   the first F3 enables it).
 - F4 local/remote editing and the remote change watcher.
-- Connection dialog with profiles and last-connection reconnect.
+- Connection dialog with profiles and last-connection reconnect. Both the
+  dialog connect and `reconnectLast()` target the currently active pane
+  (`connectRemote` resolves the target from `activePane`); the saved
+  `last_connection.pane` field is informational only and must not force a
+  side or move focus.
 - Search dialog with progress/stop/jump, multi-rename dialog, properties,
   content compare, directory sync (local and remote), error/confirmation
   dialogs, success sound.

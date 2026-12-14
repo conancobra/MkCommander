@@ -70,6 +70,9 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
 - Browse FTP, explicit FTPS, or SFTP in either panel. Only **one** remote
   connection exists at a time; connecting again reuses the selected panel and
   resets the previous one.
+- The **FTP** button in the top bar and Ctrl+F reconnect always open the
+  connection in the currently active pane (left or right); reconnecting does
+  not force a previously saved side or switch panes.
 - Password authentication; SFTP always verifies the host key against the
   user's OpenSSH `~/.ssh/known_hosts` file.
 - FTPS verifies the server certificate.

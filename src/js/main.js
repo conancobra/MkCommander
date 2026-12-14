@@ -2132,8 +2132,10 @@ class MkCommander {
             await this.showConnectionDialog();
             return;
         }
-        const target = last.pane === "right" ? this.rightPane : this.leftPane;
-        this.setActivePane(target);
+        // Connect into the currently active pane (connectRemote resolves
+        // the target from activePane). The saved `last.pane` is kept only
+        // as informational data; it must not force the connection (or the
+        // focus) to a fixed side.
         await this.connectRemote(last);
     }
 
