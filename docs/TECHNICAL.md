@@ -1,6 +1,6 @@
 # MkCommander – Technical documentation
 
-This document describes the implementation of MkCommander 3.02, the Rust +
+This document describes the implementation of MkCommander 3.06, the Rust +
 Tauri 2 rewrite of the JavaFX application CsCommander. It covers architecture,
 module responsibilities, data flow, security decisions, build and packaging,
 and known limitations.
@@ -8,10 +8,10 @@ and known limitations.
 Last updated: 13 December 2026.
 
 Versioning: the displayed version has two fraction digits (currently
-**3.02**) and increments by 0.01 with every change (3.02 → 3.03 …).
+**3.06**) and increments by 0.01 with every change (3.06 → 3.07 …).
 Cargo, npm and Tauri store it as SemVer `X.Y.0` where `Y` is the hundredths
-count as a plain integer (`3.2.0` displays as `3.02`); the window title
-bar shows program name plus stored form (`MkCommander v3.2.0`, from
+count as a plain integer (`3.6.0` displays as `3.06`); the window title
+bar shows program name plus stored form (`MkCommander v3.6.0`, from
 `tauri.conf.json` and reinforced via `setTitle` in `main.js`).
 `node scripts/check-version.mjs` verifies that all version locations
 (Cargo, Tauri config/title, npm + lockfiles, About text, installer names
@@ -330,7 +330,11 @@ Thin wrapper over `window.__TAURI__.core.invoke`.
   letter does so only outside text fields. Handling is scoped to the dialog
   element and stopped there, so background pane/menu shortcuts never fire
   behind an open dialog. The progress window (`#modal`) follows the same
-  rule for its Close button.
+  rule for its Close button. Its **Background** button (mnemonic `B`,
+  `backgroundProgress()` in `main.js`) closes the modal without cancelling
+  the backend transfer: progress keeps updating the status bar, Tools →
+  Background transfer… reopens the dialog, and completion/error handling of
+  the running operation is unchanged.
 - Each `openModal` call creates its own `<dialog>` element and `isDialogOpen()`
   checks whether any modal is open. Nested confirmations therefore stack above
   their parent instead of reusing or closing it.
@@ -448,8 +452,8 @@ clone only needs `npm install`.
 
 - `src-tauri/target/release/mkcommander.exe` and the Tauri launcher
   `MkCommander.exe` app.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.2.0_x64-setup.exe`.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.2.0_x64_en-US.msi`.
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.6.0_x64-setup.exe`.
+- `src-tauri/target/release/bundle/msi/MkCommander_3.6.0_x64_en-US.msi`.
 
 Tauri config highlights:
 

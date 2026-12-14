@@ -114,6 +114,7 @@ pub fn run() {
             shell::open_in_editor,
             shell::execute_shell_file,
             shell::system_beep,
+            shell::open_url,
             mise::mise_status,
             mise::mise_search,
             mise::mise_run,

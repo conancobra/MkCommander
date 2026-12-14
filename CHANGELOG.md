@@ -12,6 +12,32 @@ as `3.01`, and so on up to `3.99.0` displaying `3.99` before `4.0.0`. On each bu
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
 
+## 3.06
+
+- Developer dialog links (e-mail and website) are now bright and clearly
+  readable on the grey dialog background, with visible hover/focus states.
+
+## 3.05
+
+- Help → Developer… dialog with the developer's contact details; mail and
+  website links open externally.
+- mise dialog: exact Tab order Search → package list → action buttons
+  (Shift+Tab backwards); arrow/page navigation works from both the search
+  field and the focused list.
+
+## 3.04
+
+- Transfers can be moved to the background from the progress dialog
+  (Background button, mnemonic B): the dialog closes, the operation keeps
+  running, progress continues in the status bar, and Tools → Background
+  transfer… reopens it. Local copies now show the progress dialog too.
+
+## 3.03
+
+- Resizable mise dialog (larger default size, minimum dimensions, drag
+  grip in the bottom-right corner) and PageUp/PageDown paging in the
+  package list.
+
 ## 3.02
 
 - Window title bar shows the program name plus the current version

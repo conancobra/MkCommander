@@ -19,6 +19,7 @@
 // The top-level initials F, E, V, C, T, H are reserved: no dropdown item
 // may use one of them as its mnemonic, and each letter occurs at most once
 // per dropdown.
+import { invoke } from "./api.js";
 import { isDialogOpen, openModal } from "./dialogs.js";
 import { toggleTerminal } from "./terminal.js";
 
@@ -65,7 +66,7 @@ function showAbout() {
     openModal({
         title: "About MkCommander",
         width: "min(560px, 92vw)",
-        body: `<p><strong>MkCommander 3.02</strong> — native dual-pane file manager for Windows 10/11
+        body: `<p><strong>MkCommander 3.06</strong> — native dual-pane file manager for Windows 10/11
             (Rust + Tauri 2, no Java runtime, no Electron).</p>
             <p>Features: local, FTP/FTPS/SFTP and archive panels; F3 preview (text, image, PDF,
             audio/video); F4 editor; multi-rename; find; compare and synchronize; ZIP/7z archives.</p>
@@ -76,6 +77,26 @@ function showAbout() {
             <p>Settings live in %APPDATA%\\MkCommander\\settings.json; passwords are DPAPI-encrypted.
             Source: https://github.com/conancobra/MkCommander</p>`,
         buttons: [{ label: "Close", value: true, primary: true, cancel: true }],
+    });
+}
+
+function showDeveloper() {
+    openModal({
+        title: "Developer",
+        width: "min(480px, 92vw)",
+        body: `<p><strong>Murat Kartal</strong></p>
+            <p>E-Mail: <a class="developer-link" href="mailto:cityconpany@googlemail.com" data-external>cityconpany@googlemail.com</a></p>
+            <p>Website: <a class="developer-link" href="http://muratti.bplaced.net" data-external>http://muratti.bplaced.net</a></p>`,
+        buttons: [{ label: "Close", value: true, primary: true, cancel: true }],
+        onMount(dialog) {
+            // Open externally instead of navigating the app window itself.
+            dialog.querySelectorAll("a[data-external]").forEach((link) => {
+                link.addEventListener("click", (event) => {
+                    event.preventDefault();
+                    invoke("open_url", { url: link.href }).catch(() => {});
+                });
+            });
+        },
     });
 }
 
@@ -121,8 +142,10 @@ export function initMenuBar(app) {
         "sync": () => app.showDirectorySync(),
         "mise": () => app.showMiseDialog(),
         "terminal": () => toggleTerminal(app),
+        "bg-transfer": () => app.reopenProgress(),
         "shortcuts": () => showShortcuts(),
         "about": () => showAbout(),
+        "developer": () => showDeveloper(),
     };
 
     const topButtonOf = (menuEl) => menuEl.querySelector(".menu-top");
@@ -132,6 +155,8 @@ export function initMenuBar(app) {
     function syncMenuState() {
         const disconnect = bar.querySelector('[data-action="disconnect"]');
         disconnect?.classList.toggle("hidden", !app.remotePane());
+        const bgTransfer = bar.querySelector('[data-action="bg-transfer"]');
+        bgTransfer?.classList.toggle("hidden", !app.backgroundTransfer);
     }
 
     function clearHighlight(menuEl) {

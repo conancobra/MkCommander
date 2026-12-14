@@ -808,6 +808,24 @@ body.dialog-dragging dialog.dragging {
     color: #ff9b95;
 }
 
+/* Developer dialog links: bright on the grey dialog background (the
+   browser default dark blue is unreadable here). */
+.developer-link {
+    color: #7dd3fc;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.developer-link:hover {
+    color: #ffffff;
+}
+
+.developer-link:focus-visible {
+    color: #ffffff;
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
 /* Data tables inside dialogs */
 .grid-table {
     width: 100%;
@@ -1001,15 +1019,50 @@ body.dialog-dragging dialog.dragging {
 
 /* ---------- mise package manager ---------- */
 dialog.mise-modal {
-    width: min(900px, 94vw);
-    min-width: min(620px, 94vw);
+    display: flex;
+    flex-direction: column;
+    width: min(1040px, 96vw);
+    max-width: 96vw;
+    height: min(740px, 88vh);
+    max-height: 94vh;
+    min-width: min(680px, 94vw);
+    min-height: min(520px, 88vh);
+}
+
+.mise-modal .dialog-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
 }
 
 .mise-dialog {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    min-height: 430px;
+    flex: 1;
+    min-height: 0;
+    position: relative;
+}
+
+/* Free resize: drag the visible grip in the bottom-right corner of the
+   mise dialog (wired in mise.js setup). */
+.mise-resize-handle {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    width: 24px;
+    height: 24px;
+    cursor: nwse-resize;
+    touch-action: none;
+    opacity: 0.8;
+    z-index: 5;
+    background: linear-gradient(to top right,
+        transparent 0 52%, var(--accent) 52% 60%,
+        transparent 60% 72%, var(--accent) 72% 80%,
+        transparent 80%);
 }
 
 .mise-statusbar {
@@ -1065,6 +1118,7 @@ dialog.mise-modal {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    flex: 1;
     min-height: 0;
 }
 
@@ -1087,11 +1141,17 @@ dialog.mise-modal {
 }
 
 .mise-packages {
-    height: 230px;
+    flex: 1;
+    min-height: 120px;
     overflow-y: auto;
     background: #23282e;
     border: 1px solid #111;
     border-radius: 3px;
+}
+
+.mise-packages:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
 }
 
 .mise-package {

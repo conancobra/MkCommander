@@ -44,7 +44,7 @@ const BODY_HTML = `
                 placeholder="Search packages (node, python, ripgrep, …)" autofocus />
             <span id="mise-count" class="mise-count">Loading…</span>
         </div>
-        <div id="mise-packages" class="mise-packages" role="listbox" aria-label="mise packages"></div>
+        <div id="mise-packages" class="mise-packages" role="listbox" aria-label="mise packages" tabindex="0"></div>
         <div id="mise-actions" class="mise-actions">
             <button type="button" class="primary" data-mise-command="use">Use globally</button>
             <button type="button" data-mise-command="upgrade">Upgrade all</button>
@@ -162,6 +162,35 @@ function selectPackage(index) {
         row.setAttribute("aria-selected", active ? "true" : "false");
     });
     state.el.list.querySelector(".mise-package.selected")?.scrollIntoView({ block: "nearest" });
+}
+
+// Shared package-list navigation for the search field and the list itself:
+// ArrowUp/Down wrap around, PageUp/PageDown move by a visible page and
+// clamp at the ends. Returns true when the key was handled.
+function handlePackageKeys(event) {
+    if (!state.packages.length) return false;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        event.stopPropagation();
+        const direction = event.key === "ArrowDown" ? 1 : -1;
+        let next = state.selected + direction;
+        if (next < 0) next = state.packages.length - 1;
+        if (next >= state.packages.length) next = 0;
+        selectPackage(next);
+        return true;
+    }
+    if (event.key === "PageDown" || event.key === "PageUp") {
+        event.preventDefault();
+        event.stopPropagation();
+        const rowHeight = state.el.list.querySelector(".mise-package")?.offsetHeight || 26;
+        const page = Math.max(1, Math.floor(state.el.list.clientHeight / rowHeight) - 1);
+        const direction = event.key === "PageDown" ? 1 : -1;
+        const current = state.selected < 0 ? (direction > 0 ? -1 : 0) : state.selected;
+        const next = Math.max(0, Math.min(state.packages.length - 1, current + direction * page));
+        selectPackage(next);
+        return true;
+    }
+    return false;
 }
 
 function renderPackages(result) {
@@ -426,17 +455,23 @@ function setup(dialog, finish, body) {
         state.searchDebounce();
     });
     state.el.search.addEventListener("keydown", (event) => {
-        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            if (!state.packages.length) return;
+        if (handlePackageKeys(event)) return;
+        if (event.key === "Enter") {
             event.preventDefault();
             event.stopPropagation();
-            const direction = event.key === "ArrowDown" ? 1 : -1;
-            let next = state.selected + direction;
-            if (next < 0) next = state.packages.length - 1;
-            if (next >= state.packages.length) next = 0;
-            selectPackage(next);
-            return;
+            installSelectedOrQuery();
         }
+    });
+
+    // Tab order inside this dialog: search field -> package list (this
+    // container is the single Tab stop for the whole list) -> buttons.
+    // Shift+Tab walks the same way backwards. Entering the list selects
+    // the first entry when nothing is selected yet.
+    state.el.list.addEventListener("focusin", () => {
+        if (state.selected < 0 && state.packages.length) selectPackage(0);
+    });
+    state.el.list.addEventListener("keydown", (event) => {
+        if (handlePackageKeys(event)) return;
         if (event.key === "Enter") {
             event.preventDefault();
             event.stopPropagation();
@@ -470,6 +505,34 @@ function setup(dialog, finish, body) {
         const button = event.target.closest("button[data-mise-command]");
         if (button) handleAction(button.dataset.miseCommand);
     });
+    // Free resizing via the visible grip in the dialog's bottom-right
+    // corner. Title-bar dragging (dialogs.js) and focus handling are
+    // untouched; size is clamped to the viewport with sensible minima.
+    const resizeHandle = document.createElement("div");
+    resizeHandle.className = "mise-resize-handle";
+    resizeHandle.title = "Resize window";
+    dialog.appendChild(resizeHandle);
+    resizeHandle.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const startX = event.clientX;
+        const startY = event.clientY;
+        const startWidth = dialog.offsetWidth;
+        const startHeight = dialog.offsetHeight;
+        const move = (moveEvent) => {
+            const width = Math.max(560, Math.min(window.innerWidth * 0.96, startWidth + (moveEvent.clientX - startX)));
+            const height = Math.max(420, Math.min(window.innerHeight * 0.94, startHeight + (moveEvent.clientY - startY)));
+            dialog.style.width = `${width}px`;
+            dialog.style.height = `${height}px`;
+        };
+        const stop = () => {
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", stop);
+        };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", stop);
+    });
+
     state.el.cancel.addEventListener("click", () => cancelRunning());
     state.el.clear.addEventListener("click", () => clearOutput());
     state.el.install.addEventListener("click", () => installMise());
@@ -518,7 +581,7 @@ export async function openMiseDialog() {
     return openModal({
         title: "mise — Global Tool Manager",
         className: "mise-modal",
-        width: "min(900px, 94vw)",
+        width: "min(1040px, 96vw)",
         body: BODY_HTML,
         buttons: [
             { label: INSTALL_URL, value: "site", secondary: true, keepOpen: true, mnemonic: "m" },

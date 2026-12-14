@@ -55,12 +55,13 @@ class MkCommander {
         this.contextMenuOpen = false;
         this.miseStatus = null;
         this.cloneJobs = new Map();
+        this.backgroundTransfer = null;
         this.showHiddenFiles = true;
     }
 
     async start() {
         // Window title bar shows the program name plus the current version.
-        appWindow.setTitle("MkCommander v3.2.0").catch(() => {});
+        appWindow.setTitle("MkCommander v3.6.0").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";
@@ -719,9 +720,12 @@ class MkCommander {
                 <div class="progress-track"><div class="progress-fill"></div></div>
                 <div class="progress-label"></div>
             </div>
-            <div class="dialog-buttons"><button type="button" class="secondary" id="progress-close" data-mnemonic="c"><u>C</u>lose</button></div>`;
+            <div class="dialog-buttons"><button type="button" class="secondary" id="progress-background" data-mnemonic="b"><u>B</u>ackground</button><button type="button" class="secondary" id="progress-close" data-mnemonic="c"><u>C</u>lose</button></div>`;
         modal.showModal();
+        this.backgroundTransfer = null;
+        this.refreshMenuBar?.();
         this.progress = {
+            title,
             dialog: modal,
             fill: modal.querySelector(".progress-fill"),
             label: modal.querySelector(".progress-label"),
@@ -730,6 +734,9 @@ class MkCommander {
         modal.querySelector("#progress-close").addEventListener("click", () => {
             this.closeProgress();
         });
+        modal.querySelector("#progress-background").addEventListener("click", () => {
+            this.backgroundProgress();
+        });
     }
 
     updateProgress(current, done, total, finished) {
@@ -737,15 +744,58 @@ class MkCommander {
         const doneBytes = Number(done) || 0;
         const totalBytes = Number(total) || 0;
         const percent = totalBytes > 0 ? Math.min(100, (doneBytes / totalBytes) * 100) : finished ? 100 : 10;
-        this.progress.fill.style.width = `${percent}%`;
+        if (this.progress.fill) this.progress.fill.style.width = `${percent}%`;
         if (this.progress.message && current) {
             this.progress.message.textContent = current;
         }
-        this.progress.label.textContent = totalBytes > 0
+        const label = totalBytes > 0
             ? `${formatSize(doneBytes)} / ${formatSize(totalBytes)}`
             : finished
               ? "Finished"
               : "";
+        if (this.progress.label) this.progress.label.textContent = label;
+
+        if (this.backgroundTransfer) {
+            this.backgroundTransfer.current = current || this.backgroundTransfer.current;
+            this.backgroundTransfer.label = label;
+            this.backgroundTransfer.percent = percent;
+            if (finished) {
+                this.backgroundTransfer = null;
+                this.refreshMenuBar?.();
+            } else if (Math.round(percent) !== this._lastBackgroundPercent) {
+                this._lastBackgroundPercent = Math.round(percent);
+                this.setStatus(`Background ${this.progress.title}: ${label || `${Math.round(percent)}%`}`);
+            }
+        }
+    }
+
+    // Moves the running transfer to the background: the modal closes, the
+    // operation keeps running in the backend, and Tools -> Background
+    // transfer (or the status line) shows progress again on demand.
+    backgroundProgress() {
+        if (!this.progress) return;
+        this.backgroundTransfer = {
+            title: this.progress.title || "Transfer",
+            current: this.progress.message?.textContent || "",
+            label: this.progress.label?.textContent || "",
+            percent: Number.parseFloat(this.progress.fill?.style.width || "0") || 0,
+        };
+        this._lastBackgroundPercent = Math.round(this.backgroundTransfer.percent);
+        if (this.progress.dialog?.open) {
+            this.progress.dialog.close();
+        }
+        this.refreshMenuBar?.();
+        this.setStatus(`Background ${this.backgroundTransfer.title}: running in the background.`);
+        this.activePane?.body?.focus?.({ preventScroll: true });
+    }
+
+    reopenProgress() {
+        if (!this.backgroundTransfer || !this.progress) return;
+        const bg = this.backgroundTransfer;
+        this.showProgress(bg.title, bg.current || "Preparing transfer ...");
+        if (this.progress.fill) this.progress.fill.style.width = `${bg.percent}%`;
+        if (this.progress.label) this.progress.label.textContent = bg.label;
+        if (this.progress.message && bg.current) this.progress.message.textContent = bg.current;
     }
 
     closeProgress() {
@@ -753,6 +803,9 @@ class MkCommander {
             this.progress.dialog.close();
         }
         this.progress = null;
+        this.backgroundTransfer = null;
+        this._lastBackgroundPercent = -1;
+        this.refreshMenuBar?.();
     }
 
     async copyOrMove(move) {
@@ -856,11 +909,13 @@ class MkCommander {
                     overwrite = true;
                 }
                 const command = move ? "move_entries" : "copy_entries";
+                this.showProgress(move ? "Moving" : "Copying", "Preparing transfer ...");
                 const result = await invoke(command, {
                     sources: entries.map((entry) => entry.path),
                     targetDir: target.localPath,
                     overwrite,
                 });
+                this.closeProgress();
                 if (result.errors?.length) {
                     await showError("Some items could not be transferred", result.errors.join("\n"));
                 }

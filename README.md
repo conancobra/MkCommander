@@ -175,9 +175,10 @@ connections; use IPv4 in that case.
 | Alt+F/E/V/C/T/H | Open File/Edit/View/Connections/Tools/Help menu directly |
 
 All commands are also available in the top menu bar (File, Edit, View,
-Connections, Tools, Help). Help → Keyboard shortcuts… lists every shortcut
-and Help → About… summarizes the program; the underlined letter in each
-menu title and item is its mnemonic.
+Connections, Tools, Help). Help → Keyboard shortcuts… lists every shortcut,
+Help → About… summarizes the program, and Help → Developer… shows the
+developer's contact details (mail and website links open externally); the
+underlined letter in each menu title and item is its mnemonic.
 
 ## Download and install
 
@@ -185,13 +186,13 @@ Release builds produce:
 
 - `MkCommander.exe` – standalone executable (WebView2 runtime required, which
   is present on current Windows 10/11 systems).
-- `MkCommander_3.2.0_x64-setup.exe` – NSIS installer.
-- `MkCommander_3.2.0_x64_en-US.msi` – MSI installer.
+- `MkCommander_3.6.0_x64-setup.exe` – NSIS installer.
+- `MkCommander_3.6.0_x64_en-US.msi` – MSI installer.
 
-Current version: **3.02** (stored as SemVer `3.2.0` in Cargo/npm/Tauri and
-shown in the window title bar as `MkCommander v3.2.0`).
+Current version: **3.06** (stored as SemVer `3.6.0` in Cargo/npm/Tauri and
+shown in the window title bar as `MkCommander v3.6.0`).
 Versioning rule: every change increments the displayed version by 0.01
-(3.02 → 3.03 → …); see `CHANGELOG.md`.
+(3.06 → 3.07 → …); see `CHANGELOG.md`.
 
 Build outputs live under `src-tauri/target/release/` and
 `src-tauri/target/release/bundle/`.

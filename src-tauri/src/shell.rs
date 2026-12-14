@@ -137,10 +137,11 @@ pub fn execute_shell_file(path: String) -> Result<(), String> {
     open_shell(path)
 }
 
-/// Opens an http(s) URL in the default browser.
+/// Opens an http(s) URL or mailto: link in the default application.
+#[tauri::command]
 pub fn open_url(url: &str) -> Result<(), String> {
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
-        return Err("Only http(s) URLs can be opened.".to_string());
+    if !(url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:")) {
+        return Err("Only http(s) and mailto URLs can be opened.".to_string());
     }
     if shell_execute("open", Path::new(url)) {
         return Ok(());

@@ -1,7 +1,7 @@
 FINAL STATUS: MkCommander Rust + Tauri 2 rewrite COMPLETE
 
 Current state (13 December 2026):
-- Version 3.02 (stored as SemVer 3.2.0; see CHANGELOG.md for the +0.01 rule).
+- Version 3.06 (stored as SemVer 3.6.0; see CHANGELOG.md for the +0.01 rule).
 - Native EXE plus NSIS and MSI installers, no Java/JVM/Electron dependency.
 - 39 Rust tests passing; cargo check reports no errors.
 - Release build verified: EXE, NSIS installer, and MSI installer.
