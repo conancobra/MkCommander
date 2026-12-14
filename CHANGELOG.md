@@ -2,15 +2,40 @@
 
 ## Versioning rule
 
-The displayed version has two fraction digits and grows by **+0.01 with
-every change** (3.00 → 3.01 → 3.02 → … → 3.99 → 4.00). Cargo, npm and Tauri
-store it as SemVer `X.Y.0`, where the minor component `Y` is the hundredths
-count written as a plain integer and the display pads it to two digits:
-`3.0.0` displays as `3.00`, the next bump is stored as `3.1.0` and displays
-as `3.01`, and so on up to `3.99.0` displaying `3.99` before `4.0.0`. On each bump update
+Plain SemVer `X.Y.Z` (currently 3.7.3): versions are only bumped and
+released on explicit instruction — then the **patch** component increments
+by 1 (3.7.0 → 3.7.1 → 3.7.2 …); stored and displayed forms are identical.
+(Earlier entries 3.00–3.07 used a two-digit display scheme.) On each bump update
 `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package.json`
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
+
+## 3.7.4
+
+- Git bar: URL field disabled for link-less commands (fetch/pull/push/
+  status/branch/tag), options dropdown disabled when only "(keine)" is
+  selectable, new `git status`/`branch`/`tag` commands.
+
+## 3.7.3
+
+- Privacy policy page (`privacy-policy.html`) covering local-only processing,
+  user-initiated network connections, and the absence of telemetry/ads.
+
+## 3.7.2
+
+- MSIX identity corrected to the Partner Center reservation
+  (`ConanCobra.MkCommander`, publisher
+  `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`); MSIX package rebuilt.
+
+## 3.7.1
+
+- Version numbering corrected to patch increments (3.7.0 → 3.7.1) and the
+  MSIX/publisher name set to ConanCobra; packages rebuilt accordingly.
+
+## 3.07
+
+- Store-compatible MSIX package built from the release EXE via
+  `scripts/build-msix.ps1` (`.msix` and `.msixupload`).
 
 ## 3.06
 

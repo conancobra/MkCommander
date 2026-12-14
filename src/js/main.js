@@ -55,13 +55,14 @@ class MkCommander {
         this.contextMenuOpen = false;
         this.miseStatus = null;
         this.cloneJobs = new Map();
+        this.quickSearch = null;
         this.backgroundTransfer = null;
         this.showHiddenFiles = true;
     }
 
     async start() {
         // Window title bar shows the program name plus the current version.
-        appWindow.setTitle("MkCommander v3.6.0").catch(() => {});
+        appWindow.setTitle("MkCommander v3.7.4").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";
@@ -280,6 +281,49 @@ class MkCommander {
             const ctrl = event.ctrlKey || event.metaKey;
             let handled = true;
 
+            // Quick search (incremental prefix search in the active pane
+            // list): typing while the list has focus opens a small search
+            // bar at the pane's bottom edge and jumps to the first entry
+            // whose name starts with the typed text. Dialogs, text fields
+            // and menus are excluded by the guards above; the menubar's
+            // capture handler stops its keys before they reach this code.
+            const printable = event.key.length === 1 && event.key !== " "
+                && !ctrl && !event.altKey;
+            if (this.quickSearch) {
+                const qsPane = this.quickSearch.pane;
+                if (event.key === "Escape") {
+                    event.preventDefault();
+                    this.closeQuickSearch();
+                    return;
+                }
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    this.closeQuickSearch();
+                    qsPane.enter();
+                    return;
+                }
+                if (event.key === "Backspace") {
+                    event.preventDefault();
+                    this.quickSearch.query = this.quickSearch.query.slice(0, -1);
+                    if (this.quickSearch.query) this.updateQuickSearch();
+                    else this.closeQuickSearch();
+                    return;
+                }
+                if (["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "PageDown", "PageUp", "Home", "End"].includes(event.key)) {
+                    this.closeQuickSearch();
+                    // Fall through: normal list navigation below.
+                } else if (printable) {
+                    event.preventDefault();
+                    this.quickSearch.query += event.key;
+                    this.updateQuickSearch();
+                    return;
+                }
+            } else if (printable && (event.target === pane.body || pane.body.contains(event.target))) {
+                event.preventDefault();
+                this.startQuickSearch(pane, event.key);
+                return;
+            }
+
             if (ctrl && event.key.toLowerCase() === "f") {
                 this.reconnectLast();
             } else if (event.altKey && event.key === "F7") {
@@ -380,6 +424,7 @@ class MkCommander {
 
     setActivePane(pane) {
         if (!pane) return;
+        if (this.quickSearch && this.quickSearch.pane !== pane) this.closeQuickSearch();
         this.activePane = pane;
         this.leftPane?.setActive(pane === this.leftPane);
         this.rightPane?.setActive(pane === this.rightPane);
@@ -390,6 +435,45 @@ class MkCommander {
 
     otherPane(pane) {
         return pane === this.leftPane ? this.rightPane : this.leftPane;
+    }
+
+    ensureQuickSearchBar(pane) {
+        let bar = pane.el.querySelector(".quick-search");
+        if (!bar) {
+            bar = document.createElement("div");
+            bar.className = "quick-search hidden";
+            bar.innerHTML = '<span class="quick-search-text"></span>';
+            const cloneBar = pane.el.querySelector(".clone-bar");
+            if (cloneBar) cloneBar.before(bar);
+            else pane.el.appendChild(bar);
+        }
+        return bar;
+    }
+
+    startQuickSearch(pane, initialChar) {
+        this.closeQuickSearch();
+        this.quickSearch = { pane, query: initialChar };
+        this.updateQuickSearch();
+    }
+
+    updateQuickSearch() {
+        const qs = this.quickSearch;
+        if (!qs) return;
+        const bar = this.ensureQuickSearchBar(qs.pane);
+        bar.querySelector(".quick-search-text").textContent = qs.query;
+        const needle = qs.query.toLowerCase();
+        const index = qs.pane.entries.findIndex(
+            (entry) => !entry.parent && entry.name.toLowerCase().startsWith(needle),
+        );
+        bar.classList.toggle("no-match", index < 0);
+        bar.classList.remove("hidden");
+        if (index >= 0) qs.pane.selectIndex(index);
+    }
+
+    closeQuickSearch() {
+        if (!this.quickSearch) return;
+        this.quickSearch.pane?.el?.querySelector(".quick-search")?.classList.add("hidden");
+        this.quickSearch = null;
     }
 
     remotePane() {

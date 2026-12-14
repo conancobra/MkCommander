@@ -1,7 +1,7 @@
 // Verifies that every version location agrees with the stored SemVer in
-// src-tauri/Cargo.toml (display form pads the minor component to two
-// digits, e.g. stored 3.2.0 -> displayed 3.02). Run after each version
-// bump: node scripts/check-version.mjs
+// src-tauri/Cargo.toml (plain SemVer X.Y.Z; displayed form is identical,
+// patch increments by 1 per change). Run after each version bump:
+// node scripts/check-version.mjs
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, new URL("..", import.meta.url)), "utf8");
@@ -14,8 +14,7 @@ if (!stored) {
     console.error("No version found in src-tauri/Cargo.toml");
     process.exit(1);
 }
-const [major, minor] = stored.split(".");
-const display = `${major}.${String(minor).padStart(2, "0")}`;
+const display = stored;
 
 const tauriConf = JSON.parse(read("src-tauri/tauri.conf.json"));
 check(tauriConf.version === stored, `tauri.conf.json version ${tauriConf.version} != ${stored}`);

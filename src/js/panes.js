@@ -12,19 +12,36 @@ import {
 
 const ROW_HEIGHT = 23;
 
+// Commands whose second field (URL) is active. All other commands
+// (fetch/pull/push/status/branch/tag) run against the pane's repository
+// as-is, so their URL field is disabled and skipped by Tab navigation.
+const GIT_LINK_COMMANDS = new Set(["clone", "remote-add", "remote-set-url", "ls-remote"]);
+
 // Right-hand dropdown entries for the pane Git bar, filtered by the selected
-// base command. Branch/tag entries come from the repository context of the
-// pane directory; without a repository a static "main" fallback is offered.
+// base command. Branch/tag/remote entries come from the repository context
+// of the pane directory; without a repository a static "main" fallback is
+// offered where a branch target makes sense.
 function gitRightOptions(commandId, context) {
     const none = { value: "", label: "(keine)" };
     const inRepo = Boolean(context?.isRepo);
     const branches = inRepo && Array.isArray(context.branches) ? context.branches : [];
     const current = inRepo ? String(context.currentBranch || "") : "";
     const tags = inRepo && Array.isArray(context.tags) ? context.tags : [];
+    const remotes = inRepo && Array.isArray(context.remotes) ? context.remotes : [];
     const orderedBranches = [...new Set([current, ...branches].filter(Boolean))];
     const fallbackBranches = orderedBranches.length ? orderedBranches : ["main"];
 
     switch (commandId) {
+        case "fetch":
+            return [none, ...remotes.map((name) => ({ value: name, label: name }))];
+        case "status":
+            return [none,
+                { value: "--short", label: "--short" },
+                { value: "--branch", label: "--branch" }];
+        case "branch":
+            return [none, { value: "-a", label: "alle Branches (-a)" }];
+        case "tag":
+            return [none, { value: "--sort=-v:refname", label: "--sort=-v:refname" }];
         case "pull":
             return [none, ...fallbackBranches.map((name) => ({ value: name, label: name }))];
         case "push": {
@@ -65,7 +82,15 @@ function buildGitArgs(commandId, url, rightValue) {
         case "remote-set-url":
             return ["remote", "set-url", "origin", value];
         case "fetch":
-            return value ? ["fetch", value] : ["fetch"];
+            // No URL field for fetch: the optional token is the remote
+            // selected in the right-hand dropdown.
+            return tokens.length ? ["fetch", ...tokens] : ["fetch"];
+        case "status":
+            return ["status", ...tokens];
+        case "branch":
+            return ["branch", ...tokens];
+        case "tag":
+            return ["tag", ...tokens];
         case "ls-remote":
             return value ? ["ls-remote", value] : ["ls-remote"];
         case "pull": {
@@ -332,6 +357,7 @@ export class Pane {
     }
 
     async navigate(target, options = {}) {
+        this.app.closeQuickSearch?.();
         if (this.mode === "archive") {
             return this.navigateArchive(target, options);
         }
@@ -506,12 +532,18 @@ export class Pane {
     }
 
     // Rebuilds the right-hand dropdown from the selected base command,
-    // fetching branch/tag context for pull/push when the directory changed.
+    // fetching branch/tag/remote context for fetch/pull/push when the
+    // directory changed. Commands without a URL need disable the middle
+    // field (skipped by Tab), and an options list with only "(keine)"
+    // disables the right dropdown as well.
     async updateGitOptions() {
         const select = this.gitOptionSelect;
         if (!select) return;
         const commandId = this.gitCommandSelect?.value || "clone";
-        if ((commandId === "pull" || commandId === "push")
+        if (this.cloneInput) {
+            this.cloneInput.disabled = !GIT_LINK_COMMANDS.has(commandId);
+        }
+        if ((commandId === "fetch" || commandId === "pull" || commandId === "push")
             && this.mode === "local" && this.localPath
             && this.gitContextDir !== this.localPath) {
             await this.refreshGitContext();
@@ -522,6 +554,7 @@ export class Pane {
             .map((option) => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`)
             .join("");
         if (options.some((option) => option.value === previous)) select.value = previous;
+        select.disabled = options.length <= 1;
     }
 
     // Runs the composed Git bar command in this pane's current local
@@ -532,7 +565,8 @@ export class Pane {
         const input = this.cloneInput;
         if (!input || this.cloning) return;
         const commandId = this.gitCommandSelect?.value || "clone";
-        const url = input.value.trim();
+        // Link-less commands ignore any leftover text in the disabled field.
+        const url = GIT_LINK_COMMANDS.has(commandId) ? input.value.trim() : "";
         const rightValue = this.gitOptionSelect?.value || "";
         if (this.mode !== "local" || !this.localPath) {
             this.app.setStatus("Git commands are only available in a local directory.", true);
@@ -588,6 +622,7 @@ export class Pane {
     }
 
     async refresh(options = {}) {
+        this.app.closeQuickSearch?.();
         if (this.loading) return;
         this.loading = true;
         try {

@@ -197,6 +197,25 @@ fn validate_git_args(args: &[String]) -> Result<(), String> {
                 });
             if ok { Ok(()) } else { Err(invalid()) }
         }
+        "status" => {
+            let ok = rest.len() <= 2
+                && rest.iter().all(|token| token == "--short" || token == "--branch");
+            if ok { Ok(()) } else { Err(invalid()) }
+        }
+        "branch" => {
+            if rest.is_empty() || rest.iter().eq(["-a"]) {
+                Ok(())
+            } else {
+                Err(invalid())
+            }
+        }
+        "tag" => {
+            if rest.is_empty() || rest.iter().eq(["--sort=-v:refname"]) {
+                Ok(())
+            } else {
+                Err(invalid())
+            }
+        }
         _ => Err(invalid()),
     }
 }
@@ -244,6 +263,7 @@ pub struct GitContext {
     pub current_branch: String,
     pub branches: Vec<String>,
     pub tags: Vec<String>,
+    pub remotes: Vec<String>,
 }
 
 /// Reads repository facts (current branch, local branches, tags) for the
@@ -283,6 +303,7 @@ pub async fn git_context(app: AppHandle, cwd: String) -> Result<GitContext, Stri
                 current_branch: String::new(),
                 branches: Vec::new(),
                 tags: Vec::new(),
+                remotes: Vec::new(),
             };
         }
         let current_branch = run(&["branch", "--show-current"])
@@ -302,6 +323,7 @@ pub async fn git_context(app: AppHandle, cwd: String) -> Result<GitContext, Stri
             is_repo: true,
             branches: lines(run(&["branch", "--format=%(refname:short)"])),
             tags: lines(run(&["tag", "--list"])),
+            remotes: lines(run(&["remote"])),
             current_branch,
         }
     })
@@ -354,6 +376,10 @@ mod tests {
         assert!(validate_git_args(&args(&["push", "origin", "--delete", "old"])).is_ok());
         assert!(validate_git_args(&args(&["push", "origin", "main:dev"])).is_ok());
         assert!(validate_git_args(&args(&["ls-remote", "https://github.com/a/b.git"])).is_ok());
+        assert!(validate_git_args(&args(&["status"])).is_ok());
+        assert!(validate_git_args(&args(&["status", "--short"])).is_ok());
+        assert!(validate_git_args(&args(&["branch", "-a"])).is_ok());
+        assert!(validate_git_args(&args(&["tag", "--sort=-v:refname"])).is_ok());
     }
 
     #[test]
@@ -362,6 +388,8 @@ mod tests {
         assert!(validate_git_args(&args(&["push", "--force", "origin", "main"])).is_err());
         assert!(validate_git_args(&args(&["clone", "-oProxyCommand=evil", "x"])).is_err());
         assert!(validate_git_args(&args(&["remote", "remove", "origin"])).is_err());
+        assert!(validate_git_args(&args(&["status", "origin"])).is_err());
+        assert!(validate_git_args(&args(&["branch", "-d", "feature"])).is_err());
         assert!(validate_git_args(&args(&[])).is_err());
     }
 }

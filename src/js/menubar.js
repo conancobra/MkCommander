@@ -66,7 +66,7 @@ function showAbout() {
     openModal({
         title: "About MkCommander",
         width: "min(560px, 92vw)",
-        body: `<p><strong>MkCommander 3.06</strong> — native dual-pane file manager for Windows 10/11
+        body: `<p><strong>MkCommander 3.7.4</strong> — native dual-pane file manager for Windows 10/11
             (Rust + Tauri 2, no Java runtime, no Electron).</p>
             <p>Features: local, FTP/FTPS/SFTP and archive panels; F3 preview (text, image, PDF,
             audio/video); F4 editor; multi-rename; find; compare and synchronize; ZIP/7z archives.</p>

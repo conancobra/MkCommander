@@ -1,17 +1,17 @@
 # MkCommander – Technical documentation
 
-This document describes the implementation of MkCommander 3.06, the Rust +
+This document describes the implementation of MkCommander 3.7.4, the Rust +
 Tauri 2 rewrite of the JavaFX application CsCommander. It covers architecture,
 module responsibilities, data flow, security decisions, build and packaging,
 and known limitations.
 
 Last updated: 13 December 2026.
 
-Versioning: the displayed version has two fraction digits (currently
-**3.06**) and increments by 0.01 with every change (3.06 → 3.07 …).
-Cargo, npm and Tauri store it as SemVer `X.Y.0` where `Y` is the hundredths
-count as a plain integer (`3.6.0` displays as `3.06`); the window title
-bar shows program name plus stored form (`MkCommander v3.6.0`, from
+Versioning: plain SemVer `X.Y.Z` (currently **3.7.4**); versions are only
+bumped on explicit instruction — then the patch component increments
+by 1 (3.7.4 → 3.7.5 …), and the
+displayed form equals the stored form. The window title
+bar shows program name plus stored form (`MkCommander v3.7.4`, from
 `tauri.conf.json` and reinforced via `setTitle` in `main.js`).
 `node scripts/check-version.mjs` verifies that all version locations
 (Cargo, Tauri config/title, npm + lockfiles, About text, installer names
@@ -301,6 +301,12 @@ Thin wrapper over `window.__TAURI__.core.invoke`.
 - App bootstrap: settings, drives, initial panes, event listeners.
 - Global keyboard handling (Tab, F2–F8, Delete, Alt+F7, Ctrl+F/A/M/R, Alt+W,
   Space, arrows, PageUp/Down, Home/End, Escape, context menu).
+- Quick search: a letter/digit typed while the list has focus opens a small
+  search bar at the active pane's bottom edge and jumps to the first entry
+  whose name starts with the typed prefix (case-insensitive). Backspace
+  edits, Escape keeps the selection and closes, Enter opens the entry;
+  navigation keys, pane switches and pane reloads close it. Dialogs, text
+  fields and open menus never trigger it.
 - Copy/move orchestration, overwrite confirmation and conflict checks,
   progress overlay, remote transfer directions, archive pack/extract.
 - F3 preview toggle semantics and automatic-preview state (off at startup,
@@ -383,8 +389,11 @@ Groups:
   `git_exec`, `git_context`. `git_exec` runs an allowlisted composed Git
   command (single argv entries, no shell) in the target pane's directory via
   the shared process runner and streams progress on `mise-output` matched by
-  job id; `git_context` reports current branch/branches/tags for the dynamic
-  option dropdown. The three-part Git bars live at the bottom of each pane
+  job id; `git_context` reports current branch/branches/tags/remotes for
+  the dynamic option dropdown. Link-less commands (fetch/pull/push/status/
+  branch/tag) run against the pane's repository: their URL field is
+  disabled in the UI and skipped by Tab order, and the options dropdown is
+  disabled when it only offers `(keine)`. The three-part Git bars live at the bottom of each pane
   (`clone-bar` in `index.html`, composed in `panes.js`). One
   persistent PowerShell session (`terminal.rs`, stored in `AppState`) whose
   stdout/stderr reuse the mise reader helpers and stream via the
@@ -452,8 +461,13 @@ clone only needs `npm install`.
 
 - `src-tauri/target/release/mkcommander.exe` and the Tauri launcher
   `MkCommander.exe` app.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.6.0_x64-setup.exe`.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.6.0_x64_en-US.msi`.
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.4_x64-setup.exe`.
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.4_x64_en-US.msi`.
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.4.0_x64.msix` (and
+  `.msixupload`) via `scripts/build-msix.ps1` — MSIX for the Microsoft
+  Store with the Partner Center identity (`ConanCobra.MkCommander`,
+  publisher `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`, package family
+  `ConanCobra.MkCommander_y4g9nsne36t6g`).
 
 Tauri config highlights:
 

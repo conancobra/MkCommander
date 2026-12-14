@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy – MkCommander</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0; padding: 2rem 1rem 4rem;
+      font-family: "Segoe UI", Tahoma, sans-serif; font-size: 16px; line-height: 1.6;
+      background: #23282e; color: #e8eaed;
+    }
+    main { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 1.8rem; margin-bottom: 0.25rem; }
+    h2 { font-size: 1.25rem; margin-top: 2rem; color: #f2d66d; }
+    .updated { color: #a8afb8; margin-top: 0; }
+    a { color: #7dd3fc; }
+    a:hover, a:focus-visible { color: #ffffff; }
+    ul { padding-left: 1.4rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Privacy Policy for MkCommander</h1>
+  <p class="updated">Effective date: 14 December 2026 · Version 3.7.3</p>
+
+  <h2>1. Overview</h2>
+  <p>
+    MkCommander is a desktop file manager for Windows. It is developed by
+    Murat Kartal (ConanCobra). This policy explains what data the app
+    processes, why, and who receives it. In short: <strong>MkCommander does
+    not collect, sell, or transmit your personal data to the developer or to
+    any third party for analytics, advertising, or tracking.</strong>
+  </p>
+
+  <h2>2. Data processed locally on your device</h2>
+  <p>The app processes the following data locally, on your own computer only:</p>
+  <ul>
+    <li><strong>Files and folders you browse, copy, move, rename, delete or
+      synchronize.</strong> File operations are performed directly on your
+      storage devices. Local deletions use the Windows Recycle Bin.</li>
+    <li><strong>App settings</strong> in
+      <code>%APPDATA%\MkCommander\settings.json</code>: last-used directories,
+      drive history, sort order, window position/size, the hidden-files
+      setting, connection profiles, and the last remote connection. You can
+      delete this file at any time to erase these settings.</li>
+    <li><strong>Passwords</strong> for FTP/FTPS/SFTP profiles you choose to
+      save are encrypted with the Windows Data Protection API (DPAPI, tied to
+      your Windows user account) before being stored. They are never sent to
+      the developer.</li>
+    <li><strong>Temporary files</strong> for remote previews and remote
+      editing are created in your operating system's temporary folder and
+      remain on your device.</li>
+  </ul>
+
+  <h2>3. Network connections (only at your direction)</h2>
+  <p>
+    MkCommander itself operates no servers. Network traffic occurs only when
+    <strong>you</strong> initiate it:
+  </p>
+  <ul>
+    <li><strong>FTP / FTPS / SFTP connections</strong> to the servers you enter
+      in the connection dialog — including listing, downloading, uploading,
+      renaming and deleting files there. Connections go directly from your
+      device to the server you specified. FTPS certificates and SFTP host
+      keys are verified by default.</li>
+    <li><strong>Server-side transfers</strong> are defined by the destination
+      you choose (for example a Git repository URL or a mise package).</li>
+    <li><strong>Git commands</strong> (clone, fetch, pull, push, ls-remote)
+      contact the Git servers for the URLs you enter.</li>
+    <li><strong>mise integration:</strong> searching and installing tools via
+      the locally installed mise CLI, and — only if mise is missing and you
+      open the mise dialog — an automatic installation attempt via winget
+      (Microsoft) or the official installer from mise.run.</li>
+  </ul>
+  <p>
+    The content of your files is transmitted only to the destinations you
+    explicitly select inside the app.
+  </p>
+
+  <h2>4. No telemetry, analytics, or advertising</h2>
+  <ul>
+    <li>No usage statistics, analytics, crash-report uploads, advertising,
+      or third-party trackers are included.</li>
+    <li>The PDF viewer (PDF.js) is bundled with the app; documents are
+      rendered locally.</li>
+  </ul>
+
+  <h2>5. Sharing of data</h2>
+  <p>
+    Your data is not sold, rented, or shared with the developer or third
+    parties for marketing. Data leaves your device only as part of the
+    transfers and connections you initiate (Section 3).
+  </p>
+
+  <h2>6. Retention and deletion</h2>
+  <ul>
+    <li>Settings (including encrypted passwords) remain until you delete
+      the settings file or uninstall the app and remove the
+      <code>%APPDATA%\MkCommander</code> folder.</li>
+    <li>Temporary preview/edit files are stored in the Windows temp folder
+      and can be deleted there; the operating system may clean them up
+      automatically.</li>
+  </ul>
+
+  <h2>7. Security</h2>
+  <ul>
+    <li>Saved passwords are protected with DPAPI (per Windows user).</li>
+    <li>FTPS uses TLS with certificate verification; SFTP verifies host keys
+      against your OpenSSH <code>known_hosts</code> file.</li>
+    <li>Nothing in this section replaces securing your own devices,
+      accounts, and servers.</li>
+  </ul>
+
+  <h2>8. Permissions</h2>
+  <p>
+    Depending on the distribution channel, MkCommander uses Windows
+    permissions for full file-system access (its core function) and network
+    client access (for the connections described above). The Microsoft
+    Store variant discloses these in its listing.
+  </p>
+
+  <h2>9. Children</h2>
+  <p>
+    MkCommander is a general-purpose productivity tool and is not directed
+    at children. It does not knowingly collect data from anyone.
+  </p>
+
+  <h2>10. Changes to this policy</h2>
+  <p>
+    If this policy changes, the updated version will be published in the
+    same location with a new effective date and version number.
+  </p>
+
+  <h2>11. Contact</h2>
+  <p>
+    Developer: Murat Kartal (ConanCobra)<br />
+    E-Mail: <a href="mailto:cityconpany@googlemail.com">cityconpany@googlemail.com</a><br />
+    Website: <a href="http://muratti.bplaced.net">http://muratti.bplaced.net</a><br />
+    Project: <a href="https://github.com/conancobra/MkCommander">github.com/conancobra/MkCommander</a>
+  </p>
+</main>
+</body>
+</html>

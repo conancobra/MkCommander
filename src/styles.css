@@ -1384,10 +1384,43 @@ dialog.mise-modal {
 }
 
 .clone-input:disabled {
-    opacity: 0.6;
+    opacity: 0.45;
+}
+
+.git-option-select:disabled {
+    opacity: 0.55;
 }
 
 .pane.previewing .clone-bar,
 .pane.terminal-open .clone-bar {
+    display: none;
+}
+
+/* ---------- Quick search bar (bottom of the active pane) ---------- */
+.quick-search {
+    padding: 3px 8px;
+    background: var(--frame-light);
+    border-top: 1px solid var(--border);
+    color: var(--accent);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    flex: 0 0 auto;
+}
+
+.quick-search::before {
+    content: "Search: ";
+    color: var(--text-dim);
+}
+
+.quick-search.no-match .quick-search-text {
+    color: #ff9b95;
+}
+
+.quick-search.hidden {
+    display: none;
+}
+
+.pane.previewing .quick-search,
+.pane.terminal-open .quick-search {
     display: none;
 }

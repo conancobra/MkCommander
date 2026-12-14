@@ -129,10 +129,14 @@ connections; use IPv4 in that case.
   the arrow keys.
 - Each pane has a compact Git bar at its bottom: base command dropdown
   (`git clone`, `git remote add/set-url origin`, `git fetch`, `git pull`,
-  `git push`, `git ls-remote`), URL field, and a matching options/target
-  dropdown (branches/tags for pull/push, `(keine)` elsewhere). Enter runs the
-  composed command in that pane's directory; progress and errors appear in
-  the status bar and the pane refreshes when finished.
+  `git push`, `git status`, `git branch`, `git tag`, `git ls-remote`), URL
+  field, and a matching options/target dropdown. The URL field is only
+  enabled for commands that need a link (clone, remote add/set-url,
+  ls-remote); link-less commands (fetch, pull, push, status, branch, tag)
+  grey it out, and the right dropdown is disabled when it only offers
+  `(keine)`. Enter runs the composed command in that pane's directory;
+  progress and errors appear in the status bar and the pane refreshes when
+  finished.
 
 ### Miscellaneous
 
@@ -161,6 +165,7 @@ connections; use IPv4 in that case.
 | F7 | New folder |
 | F8 / Delete | Delete |
 | Enter | Open / enter folder |
+| Letter/digit (list focused) | Quick search: jump to the first entry starting with the typed text (Backspace edits, Esc closes, Enter opens) |
 | Backspace | Parent folder |
 | Space | Mark and move down |
 | Ctrl+A | Select all |
@@ -186,13 +191,17 @@ Release builds produce:
 
 - `MkCommander.exe` – standalone executable (WebView2 runtime required, which
   is present on current Windows 10/11 systems).
-- `MkCommander_3.6.0_x64-setup.exe` – NSIS installer.
-- `MkCommander_3.6.0_x64_en-US.msi` – MSI installer.
+- `MkCommander_3.7.4_x64-setup.exe` – NSIS installer.
+- `MkCommander_3.7.4_x64_en-US.msi` – MSI installer.
+- `MkCommander_3.7.4.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
+  Store format; identity `ConanCobra.MkCommander`, publisher
+  `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`), created from the release EXE
+  via `scripts/build-msix.ps1` (not part of `npm run build`).
 
-Current version: **3.06** (stored as SemVer `3.6.0` in Cargo/npm/Tauri and
-shown in the window title bar as `MkCommander v3.6.0`).
-Versioning rule: every change increments the displayed version by 0.01
-(3.06 → 3.07 → …); see `CHANGELOG.md`.
+Current version: **3.7.4** (SemVer in Cargo/npm/Tauri, shown in the window
+title bar as `MkCommander v3.7.4`).
+Versioning rule: versions are only bumped on explicit instruction — then
+the patch version increments by 1 (3.7.4 → 3.7.5 → …); see `CHANGELOG.md`.
 
 Build outputs live under `src-tauri/target/release/` and
 `src-tauri/target/release/bundle/`.
@@ -245,6 +254,7 @@ the remote connections you start.
 - [Rewrite analysis and plan](docs/REWRITE-PLAN.md)
 - [Contributing](CONTRIBUTING.md)
 - [Third-party notices](THIRD-PARTY-NOTICES.md)
+- [Privacy policy](privacy-policy.html)
 
 ## Known limitations
 
