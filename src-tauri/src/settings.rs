@@ -16,7 +16,11 @@ use tauri::State;
 
 use crate::state::AppState;
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+fn default_show_hidden() -> bool {
+    true
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(default)]
 pub struct DirectorySettings {
     pub left: String,
@@ -24,6 +28,23 @@ pub struct DirectorySettings {
     pub drives: BTreeMap<String, String>,
     pub sort_column: String,
     pub sort_direction: String,
+    /// Whether hidden files are shown. Existing settings files without the
+    /// field keep the historical default (shown) via `default_show_hidden`.
+    #[serde(default = "default_show_hidden")]
+    pub show_hidden: bool,
+}
+
+impl Default for DirectorySettings {
+    fn default() -> Self {
+        Self {
+            left: String::new(),
+            right: String::new(),
+            drives: BTreeMap::new(),
+            sort_column: String::new(),
+            sort_direction: String::new(),
+            show_hidden: true,
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -333,6 +354,7 @@ pub fn directories_save(
     drives: BTreeMap<String, String>,
     sort_column: String,
     sort_direction: String,
+    show_hidden: bool,
 ) -> Result<(), String> {
     let mut guard = state.settings.lock().unwrap();
     guard.directories = DirectorySettings {
@@ -341,6 +363,7 @@ pub fn directories_save(
         drives,
         sort_column,
         sort_direction,
+        show_hidden,
     };
     let snapshot = guard.clone();
     drop(guard);
@@ -371,5 +394,20 @@ mod tests {
         decrypt_passwords(&mut decoded);
         let decoded: Settings = serde_json::from_value(decoded).unwrap();
         assert_eq!(decoded.profiles[0].password, "secret");
+    }
+
+    #[test]
+    fn show_hidden_defaults_to_true_and_round_trips() {
+        // Settings files written before the field existed must not suddenly
+        // hide files: a missing field deserializes to the historical default.
+        let legacy: DirectorySettings = serde_json::from_str("{}").unwrap();
+        assert!(legacy.show_hidden);
+        assert!(DirectorySettings::default().show_hidden);
+
+        let mut settings = Settings::default();
+        settings.directories.show_hidden = false;
+        let decoded: Settings =
+            serde_json::from_value(serde_json::to_value(&settings).unwrap()).unwrap();
+        assert!(!decoded.directories.show_hidden);
     }
 }

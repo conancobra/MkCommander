@@ -118,7 +118,7 @@ export class Pane {
         this.allEntries = [];
         this.entries = [];
         this.filter = "";
-        this.showHidden = true;
+        this.showHidden = this.app.showHiddenFiles !== false;
         this.selectedIndex = -1;
         this.anchorIndex = -1;
         this.selection = new Set();

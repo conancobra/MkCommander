@@ -55,6 +55,7 @@ class MkCommander {
         this.contextMenuOpen = false;
         this.miseStatus = null;
         this.cloneJobs = new Map();
+        this.showHiddenFiles = true;
     }
 
     async start() {
@@ -76,6 +77,9 @@ class MkCommander {
         const directories = this.settings.directories || {};
         this.sortColumn = directories.sort_column || "name";
         this.sortAsc = (directories.sort_direction || "asc") !== "desc";
+        // Persistierter Hidden-Files-Zustand (frueherer Bestand ohne Feld
+        // wird vom Backend mit dem historischen Default "shown" geliefert).
+        this.showHiddenFiles = directories.show_hidden !== false;
 
         this.leftPane = new Pane("left", this);
         this.rightPane = new Pane("right", this);
@@ -90,6 +94,7 @@ class MkCommander {
         this.updateSortIndicators();
         this.setActivePane(this.leftPane);
         this.updateRemoteUi();
+        this.updateHiddenFilesUi();
         this.setStatus("Ready");
         this.checkMiseAvailability();
         this.maybeShowIntro();
@@ -481,6 +486,7 @@ class MkCommander {
                 drives: directory.drives || {},
                 sortColumn: this.sortColumn,
                 sortDirection: this.sortAsc ? "asc" : "desc",
+                showHidden: this.showHiddenFiles,
             });
         } catch (error) {
             console.error("Could not save directories", error);
@@ -2139,15 +2145,25 @@ class MkCommander {
         await this.connectRemote(last);
     }
 
+    // Button style mirrors the global state: yellow (no .secondary) when
+    // hidden files are shown, grey (.secondary) when they are hidden.
+    updateHiddenFilesUi() {
+        document.getElementById("btn-hidden")?.classList.toggle("secondary", !this.showHiddenFiles);
+    }
+
     toggleHidden() {
-        const pane = this.activePane;
-        if (pane.mode !== "local") {
-            this.setStatus("Hidden files can only be toggled in local panels.");
-            return;
+        this.showHiddenFiles = !this.showHiddenFiles;
+        for (const pane of [this.leftPane, this.rightPane]) {
+            pane?.setHidden(this.showHiddenFiles);
         }
-        pane.setHidden(!pane.showHidden);
-        document.getElementById("btn-hidden")?.classList.toggle("secondary", !pane.showHidden);
-        this.setStatus(`Hidden files ${pane.showHidden ? "shown" : "hidden"}.`);
+        this.updateHiddenFilesUi();
+        if (this.settings?.directories) {
+            this.settings.directories.show_hidden = this.showHiddenFiles;
+        }
+        // Persist immediately (not via the 500 ms debounce) so closing the
+        // app right after toggling cannot lose the new state.
+        void this.persistDirectories();
+        this.setStatus(`Hidden files ${this.showHiddenFiles ? "shown" : "hidden"}.`);
     }
 
     showContextMenu(pane, x, y) {

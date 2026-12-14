@@ -110,6 +110,9 @@ MkCommander/
   written as `plain:<password>` so the failure is explicit.
 - Commands: `settings_get`, `settings_set`, `profile_save`, `profile_delete`,
   `last_connection_get`, `last_connection_save`, `directories_save`.
+- `directories.show_hidden` is a global persisted flag (both panes share it,
+  like the sort settings). Older settings files without the field deserialize
+  to `true` (historical default: hidden files shown).
 
 ### 3.4 `fs_ops.rs`
 

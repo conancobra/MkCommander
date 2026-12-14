@@ -211,7 +211,8 @@ is plain HTML/CSS/JS; no bundler is involved.
 
 Settings are stored as JSON in `%APPDATA%\MkCommander\settings.json`:
 
-- Directories, last folder per drive, sort column and direction.
+- Directories, last folder per drive, sort column and direction, and whether
+  hidden files are shown (`show_hidden`).
 - Window position, size, and maximized state.
 - Connection profiles and the last connection.
 
