@@ -2,13 +2,31 @@
 
 ## Versioning rule
 
-Plain SemVer `X.Y.Z` (currently 3.7.3): versions are only bumped and
+Plain SemVer `X.Y.Z` (currently 3.7.5): versions are only bumped and
 released on explicit instruction — then the **patch** component increments
 by 1 (3.7.0 → 3.7.1 → 3.7.2 …); stored and displayed forms are identical.
 (Earlier entries 3.00–3.07 used a two-digit display scheme.) On each bump update
 `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package.json`
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
+
+## 3.7.5
+
+- Integrated terminal rebuilt as a real interactive PTY session rendered
+  with vendored xterm.js: direct typing, native echo/prompt redraws,
+  Ctrl+C, arrow-key editing/history, Tab completion and clean `cls`
+  (including scrollback); raw bytes stream base64-encoded and are decoded
+  with a streaming `TextDecoder`, window resize syncs to the PTY.
+  Fixed the pipe-closed failure (os error 232) by keeping the PTY master
+  in the session, normalizing the working directory, and reporting a
+  dead shell once with Enter-to-restart instead of per keystroke.
+- Copy/move, FTP upload/download and delete (local and remote) always
+  confirm first with an entry-list dialog (Total Commander style);
+  existing destination files prompt per file with Overwrite /
+  Overwrite all / Skip / Skip all / Cancel.
+- Marks are cleared automatically after a successful copy/move/transfer
+  or delete; on cancel or error they stay. Move deletes only the
+  successfully transferred originals.
 
 ## 3.7.4
 

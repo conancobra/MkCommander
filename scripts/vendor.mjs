@@ -13,3 +13,16 @@ for (const file of ["pdf.min.mjs", "pdf.worker.min.mjs"]) {
   await copyFile(join(source, file), join(target, file));
   console.log(`copied ${file}`);
 }
+
+// xterm.js (terminal emulation) + fit addon, same offline vendoring pattern.
+const xtermTarget = join(target, "xterm");
+await mkdir(xtermTarget, { recursive: true });
+const xtermFiles = [
+  ["node_modules/@xterm/xterm/lib/xterm.mjs", "xterm.mjs"],
+  ["node_modules/@xterm/xterm/css/xterm.css", "xterm.css"],
+  ["node_modules/@xterm/addon-fit/lib/addon-fit.mjs", "addon-fit.mjs"],
+];
+for (const [from, to] of xtermFiles) {
+  await copyFile(join(root, from), join(xtermTarget, to));
+  console.log(`copied xterm/${to}`);
+}

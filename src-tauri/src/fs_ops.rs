@@ -1,6 +1,7 @@
 //! Local file listing and file operations.
 
 use std::cmp::Reverse;
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -59,6 +60,7 @@ pub struct TransferProgress {
 #[serde(rename_all = "camelCase")]
 pub struct TransferResult {
     pub completed: usize,
+    pub skipped: usize,
     pub errors: Vec<String>,
 }
 
@@ -333,28 +335,58 @@ pub fn rename_path(path: String, new_name: String) -> Result<String, String> {
     Ok(target.to_string_lossy().to_string())
 }
 
+/// Source paths whose top-level target already exists in `target_dir`.
+/// Used by the frontend to ask per conflict (Overwrite/Skip/…) before a
+/// transfer starts.
+fn conflicting_sources(sources: &[String], target_dir: &Path) -> Vec<String> {
+    sources
+        .iter()
+        .filter(|source| {
+            let Some(name) = Path::new(source).file_name() else {
+                return false;
+            };
+            let target = target_dir.join(name);
+            target.exists() || target.symlink_metadata().is_ok()
+        })
+        .cloned()
+        .collect()
+}
+
+#[tauri::command]
+pub fn transfer_conflicts(sources: Vec<String>, target_dir: String) -> Vec<String> {
+    conflicting_sources(&sources, Path::new(&target_dir))
+}
+
+#[allow(clippy::too_many_arguments)]
 fn prepare_transfer(
     app: &AppHandle,
     sources: &[String],
     target_dir: &Path,
     overwrite: bool,
+    overwrite_paths: &HashSet<PathBuf>,
+    skip_paths: &HashSet<PathBuf>,
     total_bytes: u64,
     total: usize,
-) -> Result<Vec<(PathBuf, PathBuf)>, String> {
+) -> Result<(Vec<(PathBuf, PathBuf)>, usize), String> {
     if !target_dir.is_dir() {
         return Err(format!("Destination does not exist: {}", target_dir.display()));
     }
     let mut jobs = Vec::new();
+    let mut skipped = 0usize;
     let mut done_bytes = 0u64;
     for (index, source) in sources.iter().enumerate() {
         let source_path = PathBuf::from(source);
+        if skip_paths.contains(&source_path) {
+            skipped += 1;
+            continue;
+        }
         let name = source_path
             .file_name()
             .ok_or_else(|| format!("Invalid source path: {source}"))?
             .to_os_string();
         let target = target_dir.join(name);
-        if target.exists() {
-            if !overwrite {
+        if target.exists() || target.symlink_metadata().is_ok() {
+            if !(overwrite || overwrite_paths.contains(&source_path)) {
                 return Err(format!("The target already exists: {}", target.display()));
             }
         }
@@ -377,7 +409,7 @@ fn prepare_transfer(
         done_bytes += bytes;
         jobs.push((source_path, target));
     }
-    Ok(jobs)
+    Ok((jobs, skipped))
 }
 
 #[tauri::command]
@@ -386,6 +418,8 @@ pub fn copy_entries(
     sources: Vec<String>,
     target_dir: String,
     overwrite: bool,
+    overwrite_paths: Vec<String>,
+    skip_paths: Vec<String>,
 ) -> Result<TransferResult, String> {
     let target = PathBuf::from(&target_dir);
     let total = sources.len();
@@ -400,7 +434,18 @@ pub fn copy_entries(
             }
         })
         .sum();
-    let jobs = prepare_transfer(&app, &sources, &target, overwrite, total_bytes, total)?;
+    let overwrite_set: HashSet<PathBuf> = overwrite_paths.iter().map(PathBuf::from).collect();
+    let skip_set: HashSet<PathBuf> = skip_paths.iter().map(PathBuf::from).collect();
+    let (jobs, skipped) = prepare_transfer(
+        &app,
+        &sources,
+        &target,
+        overwrite,
+        &overwrite_set,
+        &skip_set,
+        total_bytes,
+        total,
+    )?;
     let mut completed = 0usize;
     let mut errors = Vec::new();
     let mut done_bytes = 0u64;
@@ -437,7 +482,7 @@ pub fn copy_entries(
             },
         );
     }
-    Ok(TransferResult { completed, errors })
+    Ok(TransferResult { completed, skipped, errors })
 }
 
 #[tauri::command]
@@ -446,6 +491,8 @@ pub fn move_entries(
     sources: Vec<String>,
     target_dir: String,
     overwrite: bool,
+    overwrite_paths: Vec<String>,
+    skip_paths: Vec<String>,
 ) -> Result<TransferResult, String> {
     let target = PathBuf::from(&target_dir);
     let total = sources.len();
@@ -460,7 +507,18 @@ pub fn move_entries(
             }
         })
         .sum();
-    let jobs = prepare_transfer(&app, &sources, &target, overwrite, total_bytes, total)?;
+    let overwrite_set: HashSet<PathBuf> = overwrite_paths.iter().map(PathBuf::from).collect();
+    let skip_set: HashSet<PathBuf> = skip_paths.iter().map(PathBuf::from).collect();
+    let (jobs, skipped) = prepare_transfer(
+        &app,
+        &sources,
+        &target,
+        overwrite,
+        &overwrite_set,
+        &skip_set,
+        total_bytes,
+        total,
+    )?;
     let mut completed = 0usize;
     let mut errors = Vec::new();
     let mut done_bytes = 0u64;
@@ -497,7 +555,7 @@ pub fn move_entries(
             },
         );
     }
-    Ok(TransferResult { completed, errors })
+    Ok(TransferResult { completed, skipped, errors })
 }
 
 #[tauri::command]
@@ -565,4 +623,38 @@ pub fn directory_size(path: String) -> u64 {
 #[tauri::command]
 pub fn files_equal(left: String, right: String) -> Result<bool, String> {
     util::files_equal(Path::new(&left), Path::new(&right)).map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::conflicting_sources;
+    use std::fs;
+    use std::path::PathBuf;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn conflicting_sources_only_reports_existing_targets() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_millis())
+            .unwrap_or(0);
+        let root = std::env::temp_dir().join(format!("mkcommander-conflicts-{stamp}"));
+        let source_dir = root.join("src");
+        let target_dir = root.join("dst");
+        fs::create_dir_all(&source_dir).expect("create source dir");
+        fs::create_dir_all(&target_dir).expect("create target dir");
+        fs::write(source_dir.join("a.txt"), "a").expect("write a");
+        fs::write(source_dir.join("b.txt"), "b").expect("write b");
+        fs::write(target_dir.join("a.txt"), "old a").expect("write target a");
+
+        let sources: Vec<String> = ["a.txt", "b.txt"]
+            .iter()
+            .map(|name| source_dir.join(name).to_string_lossy().to_string())
+            .collect();
+        let conflicts = conflicting_sources(&sources, &target_dir);
+        let expected: PathBuf = source_dir.join("a.txt");
+        assert_eq!(conflicts, vec![expected.to_string_lossy().to_string()]);
+
+        let _ = fs::remove_dir_all(&root);
+    }
 }

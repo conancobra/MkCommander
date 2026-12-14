@@ -1,17 +1,17 @@
 # MkCommander – Technical documentation
 
-This document describes the implementation of MkCommander 3.7.4, the Rust +
+This document describes the implementation of MkCommander 3.7.5, the Rust +
 Tauri 2 rewrite of the JavaFX application CsCommander. It covers architecture,
 module responsibilities, data flow, security decisions, build and packaging,
 and known limitations.
 
 Last updated: 13 December 2026.
 
-Versioning: plain SemVer `X.Y.Z` (currently **3.7.4**); versions are only
+Versioning: plain SemVer `X.Y.Z` (currently **3.7.5**); versions are only
 bumped on explicit instruction — then the patch component increments
-by 1 (3.7.4 → 3.7.5 …), and the
+by 1 (3.7.5 → 3.7.6 …), and the
 displayed form equals the stored form. The window title
-bar shows program name plus stored form (`MkCommander v3.7.4`, from
+bar shows program name plus stored form (`MkCommander v3.7.5`, from
 `tauri.conf.json` and reinforced via `setTitle` in `main.js`).
 `node scripts/check-version.mjs` verifies that all version locations
 (Cargo, Tauri config/title, npm + lockfiles, About text, installer names
@@ -134,9 +134,17 @@ MkCommander/
   `GetVolumeInformationW`.
 - `create_folder`, `rename_path`, `properties`, `path_exists`,
   `is_directory`, `parent_path`, `directory_size`, `files_equal`.
-- `copy_entries` / `move_entries` accept `sources`, `target_dir`, and
-  `overwrite`; they build a job list, emit `transfer-progress`, and return
-  `TransferResult { completed, errors }`.
+- `copy_entries` / `move_entries` accept `sources`, `target_dir`,
+  `overwrite` (all), `overwrite_paths`, and `skip_paths`; `transfer_conflicts`
+  reports the sources whose top-level target already exists. They build a
+  job list, emit `transfer-progress`, and return
+  `TransferResult { completed, skipped, errors }`. The frontend always
+  confirms copy/move/upload/download/delete first (entry list dialog),
+  asks per conflict (Overwrite / Overwrite all / Skip / Skip all / Cancel),
+  and clears the source pane's marks only after an error-free transfer or
+  delete; cancel/error keeps the marks. `remote_upload` / `remote_download`
+  take the same `skip_paths`, and `remote_path_exists` checks a remote
+  target by listing its parent directory.
 - `delete_to_trash` uses the Windows Recycle Bin; `delete_permanent` is used
   only for internal move clean-up and remote flows.
 
@@ -395,11 +403,16 @@ Groups:
   disabled in the UI and skipped by Tab order, and the options dropdown is
   disabled when it only offers `(keine)`. The three-part Git bars live at the bottom of each pane
   (`clone-bar` in `index.html`, composed in `panes.js`). One
-  persistent PowerShell session (`terminal.rs`, stored in `AppState`) whose
-  stdout/stderr reuse the mise reader helpers and stream via the
-  `terminal-output` event. The shared console component lives in
-  `src/js/terminal.js` (`createConsole`) and is used by both the mise dialog
-  and the terminal view. The terminal panel is moved into the currently
+  interactive PTY PowerShell session (`terminal.rs` via `portable-pty`,
+  stored in `AppState`): keystrokes go raw to the PTY (exactly once per
+  keystroke via xterm.js `onData`), raw output bytes stream base64-encoded
+  via the `terminal-output` event and are rendered by vendored xterm.js
+  (`src/vendor/xterm`, copied by `scripts/vendor.mjs`), which handles
+  ANSI/VT, prompt redraws and `cls`/`clear` natively. A streaming
+  `TextDecoder` prevents replacement characters at chunk borders; the
+  FitAddon plus `terminal_resize` keep the PTY size in sync. The line
+  console (`createConsole` in `src/js/terminal.js`) is used by the mise
+  dialog only. The terminal panel is moved into the currently
   active pane (`app.activePane`, left or right) on open and its directory is
   passed as `cwd`; toggling only adds a `terminal-open` class to that pane;
   panel focus/keyboard logic is unchanged (Escape closes the view when no
@@ -461,9 +474,9 @@ clone only needs `npm install`.
 
 - `src-tauri/target/release/mkcommander.exe` and the Tauri launcher
   `MkCommander.exe` app.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.4_x64-setup.exe`.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.4_x64_en-US.msi`.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.4.0_x64.msix` (and
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.5_x64-setup.exe`.
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.5_x64_en-US.msi`.
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.5.0_x64.msix` (and
   `.msixupload`) via `scripts/build-msix.ps1` — MSIX for the Microsoft
   Store with the Partner Center identity (`ConanCobra.MkCommander`,
   publisher `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`, package family

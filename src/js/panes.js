@@ -1000,11 +1000,11 @@ export class Pane {
         this.app.setStatus(`${marks.size} marked item(s).`);
     }
 
-    clearMarks() {
+    clearMarks(options = {}) {
         this.markSet().clear();
         this.render();
         this.updateFooter();
-        this.app.setStatus("Marks cleared.");
+        if (!options.silent) this.app.setStatus("Marks cleared.");
     }
 
     selectAll() {

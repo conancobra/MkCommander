@@ -1,13 +1,18 @@
-// Shared streaming output console (used by the mise dialog and by the
-// integrated terminal view in the right pane) plus the terminal pane itself.
+// Shared line console for the mise dialog plus the integrated terminal.
+// The terminal itself is a real PTY session rendered with xterm.js:
+// every keystroke reaches the PTY exactly once via term.onData, and raw
+// PTY bytes (base64 from the backend) are decoded with a streaming
+// TextDecoder into xterm, which handles echo/redraws/ANSI/`cls` natively.
 import { invoke, listen } from "./api.js";
 import { isDialogOpen } from "./dialogs.js";
+import { Terminal } from "../vendor/xterm/xterm.mjs";
+import { FitAddon } from "../vendor/xterm/addon-fit.mjs";
 
 const MAX_OUTPUT_LINES = 2000;
 
 /**
- * Creates an append-only console bound to a <pre> element. Lines are kept
- * capped and the view auto-scrolls when it is already at the bottom.
+ * Creates an append-only line console bound to a <pre> element (mise dialog).
+ * Lines are kept capped and the view auto-scrolls when already at the bottom.
  */
 export function createConsole(pre) {
     return {
@@ -36,15 +41,23 @@ const view = {
     hostPaneEl: null,
     cwdEl: null,
     outputEl: null,
-    inputEl: null,
-    console: null,
+    term: null,
+    fitAddon: null,
+    decoder: null,
+    resizeObserver: null,
+    lastSize: null,
     sessionId: null,
     cwd: "",
     open: false,
-    history: [],
-    historyIndex: -1,
     listenerReady: false,
 };
+
+function base64ToBytes(data) {
+    const binary = atob(data);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+}
 
 async function ensureListener() {
     if (view.listenerReady) return;
@@ -52,8 +65,13 @@ async function ensureListener() {
     await listen("terminal-output", (event) => {
         const payload = event.payload || {};
         if (!view.sessionId || payload.jobId !== view.sessionId) return;
-        const kind = payload.stream === "stderr" ? "stderr" : payload.stream === "info" ? "dim" : "stdout";
-        view.console?.append(payload.line, kind);
+        if (typeof payload.data !== "string" || !payload.data) return;
+        // Streaming decode: incomplete multi-byte sequences at chunk
+        // borders are held by the decoder instead of becoming replacement
+        // characters, and escape sequences stay intact for xterm.
+        view.decoder ??= new TextDecoder("utf-8");
+        const text = view.decoder.decode(base64ToBytes(payload.data), { stream: true });
+        if (text) view.term?.write(text);
     });
 }
 
@@ -65,6 +83,36 @@ function errorText(error) {
     } catch {
         return String(error);
     }
+}
+
+/** Sends one input chunk to the PTY. This is the ONLY write path. */
+function sendToPty(data) {
+    const sessionId = view.sessionId;
+    if (!sessionId || !data) return;
+    invoke("terminal_write", { sessionId, line: data }).catch((error) => {
+        // Show the ended-session error once; later in-flight writes for
+        // the same dead session are suppressed instead of spamming.
+        if (view.sessionId !== sessionId) return;
+        view.sessionId = null;
+        view.term?.write(`${errorText(error)}\r\n`);
+    });
+}
+
+function fitTerminal() {
+    if (!view.open || !view.term || !view.fitAddon || !view.outputEl) return null;
+    // FitAddon needs a visible element; during open the class is already set.
+    if (!view.outputEl.clientWidth || !view.outputEl.clientHeight) return null;
+    try {
+        view.fitAddon.fit();
+    } catch {
+        return null;
+    }
+    const size = { cols: view.term.cols, rows: view.term.rows };
+    if (view.sessionId && (!view.lastSize || view.lastSize.cols !== size.cols || view.lastSize.rows !== size.rows)) {
+        view.lastSize = size;
+        invoke("terminal_resize", { sessionId: view.sessionId, cols: size.cols, rows: size.rows }).catch(() => {});
+    }
+    return size;
 }
 
 function ensureView(app, targetPane) {
@@ -92,12 +140,7 @@ function ensureView(app, targetPane) {
             <span class="spacer"></span>
             <button type="button" class="secondary terminal-close" title="Close terminal (Escape)">Close</button>
         </div>
-        <pre class="mise-output terminal-output" aria-live="polite" aria-label="Terminal output"></pre>
-        <div class="terminal-input-row">
-            <span class="terminal-prompt">❯</span>
-            <input class="terminal-input" type="text" spellcheck="false" autocomplete="off"
-                placeholder="PowerShell command, e.g. dir, git status, mise upgrade" />
-        </div>`;
+        <div class="terminal-output" aria-label="Terminal. Type commands directly here."></div>`;
     const footer = paneEl.querySelector(".list-footer");
     if (footer) footer.before(panel);
     else paneEl.appendChild(panel);
@@ -106,37 +149,11 @@ function ensureView(app, targetPane) {
     view.hostPaneEl = paneEl;
     view.cwdEl = panel.querySelector(".terminal-cwd");
     view.outputEl = panel.querySelector(".terminal-output");
-    view.inputEl = panel.querySelector(".terminal-input");
-    view.console = createConsole(view.outputEl);
 
     panel.querySelector(".terminal-close")?.addEventListener("click", () => toggleTerminal(view.app));
 
-    view.inputEl.addEventListener("keydown", (event) => {
-        if (event.key === "Enter") {
-            event.preventDefault();
-            event.stopPropagation();
-            submitInput();
-            return;
-        }
-        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-            if (!view.history.length) return;
-            event.preventDefault();
-            event.stopPropagation();
-            const direction = event.key === "ArrowUp" ? -1 : 1;
-            let next = view.historyIndex + direction;
-            if (next < 0) next = 0;
-            if (next >= view.history.length) {
-                view.historyIndex = -1;
-                view.inputEl.value = "";
-                return;
-            }
-            view.historyIndex = next;
-            view.inputEl.value = view.history[view.historyIndex];
-        }
-    });
-
     // Escape closes the terminal view (unless a modal dialog sits on top).
-    // Focus handling and all other keyboard paths stay untouched.
+    // Registered once, here at view creation.
     document.addEventListener("keydown", (event) => {
         if (event.key !== "Escape" || !view.open || isDialogOpen()) return;
         toggleTerminal(view.app);
@@ -145,21 +162,86 @@ function ensureView(app, targetPane) {
     return panel;
 }
 
-async function submitInput() {
-    const input = view.inputEl;
-    if (!input || !view.sessionId) return;
-    const value = input.value;
-    input.value = "";
-    view.historyIndex = -1;
-    // PowerShell echoes prompt + command itself (redirected stdin), so the
-    // frontend must not echo the line again or it would appear twice.
-    if (value) {
-        view.history.push(value);
+/**
+ * Creates the xterm.js emulator exactly once. Must run while the panel is
+ * visible (after the `terminal-open` class is set), otherwise xterm
+ * measures a character size of 0 in the hidden panel.
+ */
+function ensureTerminalEmulator() {
+    if (view.term || !view.outputEl) return;
+    // Real terminal emulation (vendored xterm.js; see scripts/vendor.mjs).
+    const term = new Terminal({
+        cursorBlink: true,
+        fontFamily: 'Consolas, "Courier New", monospace',
+        fontSize: 12,
+        lineHeight: 1.2,
+        scrollback: 5000,
+        convertEol: false,
+        theme: {
+            background: "#161a1e",
+            foreground: "#e6e6e6",
+            cursor: "#ffd75e",
+        },
+    });
+    const fitAddon = new FitAddon();
+    term.loadAddon(fitAddon);
+    term.open(view.outputEl);
+    view.term = term;
+    view.fitAddon = fitAddon;
+    view.decoder = new TextDecoder("utf-8");
+
+    // App shortcuts (F-keys, Alt+mnemonics incl. Alt+F10) and Escape keep
+    // working from inside the terminal: returning false lets the event
+    // propagate to the document handlers without producing PTY input.
+    // PageUp/PageDown are forwarded to the PTY exactly once here (xterm
+    // would otherwise only scroll its viewport).
+    term.attachCustomKeyEventHandler((event) => {
+        if (event.type !== "keydown") return true;
+        if (event.key === "Escape" || event.altKey || /^F\d{1,2}$/.test(event.key || "")) {
+            return false;
+        }
+        if (event.key === "PageUp" || event.key === "PageDown") {
+            sendToPty(event.key === "PageUp" ? "\u001b[5~" : "\u001b[6~");
+            return false;
+        }
+        return true;
+    });
+
+    // Single input path: xterm's onData fires exactly once per keystroke,
+    // paste or bracketed-paste chunk. No manual keydown forwarding.
+    term.onData((data) => {
+        if (!view.open) return;
+        if (!view.sessionId) {
+            // Session ended (e.g. shell exited): Enter restarts it, other
+            // keys are ignored silently instead of spamming write errors.
+            if (data === "\r" || data === "\n") restartTerminal();
+            return;
+        }
+        sendToPty(data);
+    });
+
+    // Keep the PTY size in sync with the visible terminal size.
+    if (typeof ResizeObserver !== "undefined") {
+        view.resizeObserver = new ResizeObserver(() => fitTerminal());
+        view.resizeObserver.observe(view.outputEl);
     }
+
+}
+
+async function restartTerminal() {
+    const size = fitTerminal();
     try {
-        await invoke("terminal_write", { sessionId: view.sessionId, line: value });
+        view.sessionId = await invoke("terminal_open", {
+            cwd: view.cwd,
+            cols: size?.cols ?? view.term?.cols ?? 80,
+            rows: size?.rows ?? view.term?.rows ?? 24,
+        });
+        view.lastSize = size;
+        view.decoder = new TextDecoder("utf-8");
+        view.term?.write("Terminal restarted. Type directly here; Escape closes.\r\n");
     } catch (error) {
-        view.console?.append(errorText(error), "error");
+        view.sessionId = null;
+        view.term?.write(`${errorText(error)}\r\n`);
     }
 }
 
@@ -191,6 +273,7 @@ export async function toggleTerminal(app) {
         view.open = false;
         const sessionId = view.sessionId;
         view.sessionId = null;
+        view.lastSize = null;
         view.hostPaneEl?.classList.remove("terminal-open");
         if (sessionId) {
             invoke("terminal_close", { sessionId }).catch(() => {});
@@ -212,17 +295,27 @@ export async function toggleTerminal(app) {
     view.cwd = cwd;
     view.open = true;
     paneEl.classList.add("terminal-open");
+    // First open only: create xterm while visible so it measures correctly.
+    ensureTerminalEmulator();
     if (view.cwdEl) {
         view.cwdEl.textContent = cwd || "Home";
         view.cwdEl.title = cwd || "Home directory";
     }
 
+    // Fit first (panel is visible now) so the PTY starts at the right size.
+    const size = fitTerminal();
     try {
-        view.sessionId = await invoke("terminal_open", { cwd });
-        view.console?.append(`Terminal started${cwd ? ` in ${cwd}` : ""}. Type a command; Escape closes.`, "dim");
+        view.sessionId = await invoke("terminal_open", {
+            cwd,
+            cols: size?.cols ?? view.term?.cols ?? 80,
+            rows: size?.rows ?? view.term?.rows ?? 24,
+        });
+        view.lastSize = size;
+        view.decoder = new TextDecoder("utf-8");
+        view.term?.write(`Terminal started${cwd ? ` in ${cwd}` : ""}. Type directly here; Escape closes.\r\n`);
     } catch (error) {
         view.sessionId = null;
-        view.console?.append(errorText(error), "error");
+        view.term?.write(`${errorText(error)}\r\n`);
     }
-    view.inputEl?.focus({ preventScroll: true });
+    view.term?.focus();
 }

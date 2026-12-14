@@ -1110,6 +1110,7 @@ pub async fn remote_download(
     state: tauri::State<'_, AppState>,
     remote_paths: Vec<String>,
     target_dir: String,
+    skip_paths: Vec<String>,
 ) -> Result<TransferResult, String> {
     let remote = state.remote.clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -1135,8 +1136,13 @@ pub async fn remote_download(
         }
         let mut done = 0u64;
         let mut completed = 0usize;
+        let mut skipped = 0usize;
         let mut errors = Vec::new();
         for path in &remote_paths {
+            if skip_paths.contains(path) {
+                skipped += 1;
+                continue;
+            }
             let name = path.rsplit('/').next().unwrap_or(path).to_string();
             let local = target_root.join(&name);
             let is_dir = list_remote(connection, path).is_ok();
@@ -1156,7 +1162,7 @@ pub async fn remote_download(
             }
         }
         emit_progress(&app, "download", "", done, total, true);
-        Ok(TransferResult { completed, errors })
+        Ok(TransferResult { completed, skipped, errors })
     })
     .await
     .map_err(|error| format!("Remote download failed: {error}"))?
@@ -1168,6 +1174,7 @@ pub async fn remote_upload(
     state: tauri::State<'_, AppState>,
     local_paths: Vec<String>,
     remote_dir: String,
+    skip_paths: Vec<String>,
 ) -> Result<TransferResult, String> {
     let remote = state.remote.clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -1181,8 +1188,13 @@ pub async fn remote_upload(
             .sum();
         let mut done = 0u64;
         let mut completed = 0usize;
+        let mut skipped = 0usize;
         let mut errors = Vec::new();
         for path in &local_paths {
+            if skip_paths.contains(path) {
+                skipped += 1;
+                continue;
+            }
             let local = PathBuf::from(path);
             let name = util::file_name(&local);
             let remote_target = util::join_remote(&remote_dir, &name);
@@ -1198,10 +1210,44 @@ pub async fn remote_upload(
             }
         }
         emit_progress(&app, "upload", "", done, total, true);
-        Ok(TransferResult { completed, errors })
+        Ok(TransferResult { completed, skipped, errors })
     })
     .await
     .map_err(|error| format!("Remote upload failed: {error}"))?
+}
+
+/// Whether `path` exists on the server. Listing the parent directory and
+/// matching the name works the same for FTP, FTPS and SFTP; a listing
+/// failure simply reports "does not exist" (the transfer itself will
+/// surface a real connection error).
+#[tauri::command]
+pub async fn remote_path_exists(
+    state: tauri::State<'_, AppState>,
+    path: String,
+) -> Result<bool, String> {
+    let remote = state.remote.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut guard = remote.lock().unwrap();
+        let connection = guard
+            .as_mut()
+            .ok_or_else(|| "No remote connection is open.".to_string())?;
+        let trimmed = path.trim_end_matches('/');
+        let (parent, name) = match trimmed.rsplit_once('/') {
+            Some((parent, name)) if !name.is_empty() => {
+                let parent = if parent.is_empty() { "/" } else { parent };
+                (parent.to_string(), name.to_string())
+            }
+            _ => ("/".to_string(), trimmed.trim_start_matches('/').to_string()),
+        };
+        if name.is_empty() {
+            return Ok(false);
+        }
+        Ok(list_remote(connection, &parent)
+            .map(|entries| entries.iter().any(|entry| entry.name == name))
+            .unwrap_or(false))
+    })
+    .await
+    .map_err(|error| format!("Remote existence check failed: {error}"))?
 }
 
 #[tauri::command]

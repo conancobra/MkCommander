@@ -808,6 +808,26 @@ body.dialog-dragging dialog.dragging {
     color: #ff9b95;
 }
 
+/* Entry overview in copy/delete confirmations and the overwrite prompt. */
+.confirm-list {
+    margin: 8px 0 0;
+    padding-left: 18px;
+    max-height: 180px;
+    overflow: auto;
+    line-height: 1.4;
+}
+
+.overwrite-name {
+    font-weight: 700;
+    margin: 8px 0 2px;
+    word-break: break-all;
+}
+
+.overwrite-paths {
+    opacity: 0.85;
+    word-break: break-all;
+}
+
 /* Developer dialog links: bright on the grey dialog background (the
    browser default dark blue is unreadable here). */
 .developer-link {
@@ -1326,32 +1346,21 @@ dialog.mise-modal {
     flex: 1;
     height: auto;
     min-height: 0;
-    border: none;
-    border-radius: 0;
-}
-
-.terminal-input-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 6px;
-    background: var(--frame-light);
-    border-top: 1px solid #111;
-    flex: 0 0 auto;
-}
-
-.terminal-prompt {
-    color: var(--accent);
-    font-family: Consolas, "Courier New", monospace;
-    font-size: 12px;
-}
-
-.terminal-input {
-    flex: 1;
-    min-width: 0;
-    font-family: Consolas, "Courier New", monospace;
-    font-size: 12px;
+    overflow: hidden;
+    padding: 4px 2px 4px 6px;
+    background: #161a1e;
+    cursor: text;
     user-select: text;
+}
+
+/* xterm.js fills this container; keep its viewport/scrollbar inside. */
+.terminal-output .xterm {
+    height: 100%;
+}
+
+.terminal-output:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
 }
 
 /* ---------- Git clone bar (bottom of each pane) ---------- */

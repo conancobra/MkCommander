@@ -1,6 +1,6 @@
 // MkCommander frontend application wiring.
 import { appWindow, convertFileSrc, invoke, listen } from "./api.js";
-import { openModal, promptText, showConfirm, showError, showMessage, modal, isDialogOpen } from "./dialogs.js";
+import { openModal, promptText, showConfirm, showError, showListConfirm, showMessage, showOverwritePrompt, modal, isDialogOpen } from "./dialogs.js";
 import { initMenuBar } from "./menubar.js";
 import { openMiseDialog } from "./mise.js";
 import { Pane } from "./panes.js";
@@ -62,7 +62,7 @@ class MkCommander {
 
     async start() {
         // Window title bar shows the program name plus the current version.
-        appWindow.setTitle("MkCommander v3.7.4").catch(() => {});
+        appWindow.setTitle("MkCommander v3.7.5").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";
@@ -892,6 +892,41 @@ class MkCommander {
         this.refreshMenuBar?.();
     }
 
+    // Total Commander style overwrite decision for a list of conflicts
+    // ({ name, sourcePath, targetPath }): asks per file unless the user
+    // picks Overwrite all / Skip all. Returns null on Cancel/Escape,
+    // otherwise the skip/overwrite path lists for the backend commands.
+    async askOverwriteConflicts(conflicts) {
+        const skipPaths = [];
+        const overwritePaths = [];
+        let overwriteAll = false;
+        let skipAll = false;
+        for (let index = 0; index < conflicts.length; index++) {
+            const conflict = conflicts[index];
+            if (overwriteAll) continue;
+            if (skipAll) {
+                skipPaths.push(conflict.sourcePath);
+                continue;
+            }
+            const choice = await showOverwritePrompt({ ...conflict, index, total: conflicts.length });
+            if (choice === "overwrite") overwritePaths.push(conflict.sourcePath);
+            else if (choice === "overwriteAll") overwriteAll = true;
+            else if (choice === "skip") skipPaths.push(conflict.sourcePath);
+            else if (choice === "skipAll") skipAll = true;
+            else return null;
+        }
+        return { skipPaths, overwritePaths, overwriteAll };
+    }
+
+    // Entries of a transfer that actually succeeded: not skipped by the
+    // user and not named in the backend error list ("<path>: <error>").
+    successfulEntries(entries, result, skipPaths) {
+        const skipped = new Set(skipPaths || []);
+        const errors = result?.errors || [];
+        return entries.filter((entry) => !skipped.has(entry.path)
+            && !errors.some((error) => String(error).startsWith(`${entry.path}:`)));
+    }
+
     async copyOrMove(move) {
         const source = this.activePane;
         const target = this.otherPane(source);
@@ -922,88 +957,138 @@ class MkCommander {
 
         try {
             if (source.mode === "archive") {
+                const confirmed = await showListConfirm(
+                    move ? "Move archive items" : "Copy archive items",
+                    `${entries.length} item(s) will be extracted to ${target.localPath}. Continue?`,
+                    entries.map((entry) => entry.name),
+                    { okLabel: move ? "Move" : "Copy" },
+                );
+                if (!confirmed) return;
                 await this.extractArchiveEntries(source, target.localPath, entries, move ? "Moving" : "Copying");
             } else if (target.mode === "remote") {
-                if (entries.some((entry) => entry.directory)) {
-                    const confirmed = await showConfirm(
-                        "Upload folders",
-                        `${entries.length} item(s) will be uploaded to ${target.remoteDir}. Existing files are overwritten. Continue?`,
-                    );
-                    if (!confirmed) return;
+                const confirmed = await showListConfirm(
+                    move ? "Move to remote" : "Upload",
+                    `${entries.length} item(s) will be ${move ? "moved" : "uploaded"} to ${target.displayPath()}.${move ? " The local originals are deleted after a successful upload." : ""} Continue?`,
+                    entries.map((entry) => entry.name),
+                    { okLabel: move ? "Move" : "Upload" },
+                );
+                if (!confirmed) return;
+                const conflicts = [];
+                for (const entry of entries) {
+                    const remoteTarget = joinRemote(target.remoteDir, entry.name);
+                    let exists = false;
+                    try {
+                        exists = await invoke("remote_path_exists", { path: remoteTarget });
+                    } catch {
+                        exists = false;
+                    }
+                    if (exists) {
+                        conflicts.push({ name: entry.name, sourcePath: entry.path, targetPath: remoteTarget });
+                    }
+                }
+                let skipPaths = [];
+                if (conflicts.length) {
+                    const decision = await this.askOverwriteConflicts(conflicts);
+                    if (!decision) return;
+                    skipPaths = decision.skipPaths;
                 }
                 this.showProgress(move ? "Moving to remote" : "Uploading", "Preparing upload ...");
                 const result = await invoke("remote_upload", {
                     localPaths: entries.map((entry) => entry.path),
                     remoteDir: target.remoteDir,
+                    skipPaths,
                 });
                 this.closeProgress();
-                if (move) await invoke("delete_permanent", { paths: entries.map((entry) => entry.path) });
+                const succeeded = this.successfulEntries(entries, result, skipPaths);
+                if (move && succeeded.length) {
+                    await invoke("delete_permanent", { paths: succeeded.map((entry) => entry.path) });
+                }
                 if (result.errors?.length) {
                     await showError("Some items could not be uploaded", result.errors.join("\n"));
+                } else {
+                    source.clearMarks({ silent: true });
                 }
-                this.setStatus(`${result.completed} item(s) uploaded.`);
+                this.setStatus(`${result.completed} item(s) uploaded${result.skipped ? `, ${result.skipped} skipped` : ""}.`);
             } else if (source.mode === "remote") {
+                const confirmed = await showListConfirm(
+                    move ? "Move from remote" : "Download",
+                    `${entries.length} item(s) will be ${move ? "moved" : "downloaded"} to ${target.localPath}.${move ? " The remote originals are deleted after a successful download." : ""} Continue?`,
+                    entries.map((entry) => entry.name),
+                    { okLabel: move ? "Move" : "Download", danger: move },
+                );
+                if (!confirmed) return;
                 const conflicts = [];
                 for (const entry of entries) {
                     const localTarget = joinLocal(target.localPath, entry.name);
-                    if (await invoke("path_exists", { path: localTarget })) conflicts.push(entry.name);
+                    if (await invoke("path_exists", { path: localTarget })) {
+                        conflicts.push({ name: entry.name, sourcePath: entry.path, targetPath: localTarget });
+                    }
                 }
+                let skipPaths = [];
                 if (conflicts.length) {
-                    const confirmed = await showConfirm(
-                        "Overwrite existing items",
-                        `${conflicts.length} item(s) already exist in the destination. Overwrite them?`,
-                        { danger: true, okLabel: "Overwrite" },
-                    );
-                    if (!confirmed) return;
-                }
-                if (move) {
-                    const confirmed = await showConfirm(
-                        "Move from remote",
-                        "Moving removes the files from the remote server permanently. Continue?",
-                        { danger: true, okLabel: "Move" },
-                    );
-                    if (!confirmed) return;
+                    const decision = await this.askOverwriteConflicts(conflicts);
+                    if (!decision) return;
+                    skipPaths = decision.skipPaths;
                 }
                 this.showProgress(move ? "Moving from remote" : "Downloading", "Preparing download ...");
                 const result = await invoke("remote_download", {
                     remotePaths: entries.map((entry) => entry.path),
                     targetDir: target.localPath,
+                    skipPaths,
                 });
                 this.closeProgress();
-                if (move) await invoke("remote_delete", { paths: entries.map((entry) => entry.path) });
+                const succeeded = this.successfulEntries(entries, result, skipPaths);
+                if (move && succeeded.length) {
+                    await invoke("remote_delete", { paths: succeeded.map((entry) => entry.path) });
+                }
                 if (result.errors?.length) {
                     await showError("Some items could not be downloaded", result.errors.join("\n"));
+                } else {
+                    source.clearMarks({ silent: true });
                 }
-                this.setStatus(`${result.completed} item(s) downloaded.`);
+                this.setStatus(`${result.completed} item(s) downloaded${result.skipped ? `, ${result.skipped} skipped` : ""}.`);
             } else {
-                const conflicts = [];
-                for (const entry of entries) {
-                    if (await invoke("path_exists", { path: joinLocal(target.localPath, entry.name) })) {
-                        conflicts.push(entry.name);
-                    }
-                }
-                let overwrite = false;
+                const confirmed = await showListConfirm(
+                    move ? "Move" : "Copy",
+                    `${entries.length} item(s) will be ${move ? "moved" : "copied"} to ${target.localPath}. Continue?`,
+                    entries.map((entry) => entry.name),
+                    { okLabel: move ? "Move" : "Copy" },
+                );
+                if (!confirmed) return;
+                const conflictSources = await invoke("transfer_conflicts", {
+                    sources: entries.map((entry) => entry.path),
+                    targetDir: target.localPath,
+                });
+                const byPath = new Map(entries.map((entry) => [entry.path, entry]));
+                const conflicts = (conflictSources || [])
+                    .map((sourcePath) => {
+                        const entry = byPath.get(sourcePath);
+                        return entry
+                            ? { name: entry.name, sourcePath, targetPath: joinLocal(target.localPath, entry.name) }
+                            : null;
+                    })
+                    .filter(Boolean);
+                let decision = { skipPaths: [], overwritePaths: [], overwriteAll: false };
                 if (conflicts.length) {
-                    const confirmed = await showConfirm(
-                        "Overwrite existing items",
-                        `${conflicts.length} item(s) already exist in the destination:\n\n${conflicts.slice(0, 12).join("\n")}${conflicts.length > 12 ? "\n..." : ""}\n\nOverwrite them?`,
-                        { danger: true, okLabel: "Overwrite" },
-                    );
-                    if (!confirmed) return;
-                    overwrite = true;
+                    decision = await this.askOverwriteConflicts(conflicts);
+                    if (!decision) return;
                 }
                 const command = move ? "move_entries" : "copy_entries";
                 this.showProgress(move ? "Moving" : "Copying", "Preparing transfer ...");
                 const result = await invoke(command, {
                     sources: entries.map((entry) => entry.path),
                     targetDir: target.localPath,
-                    overwrite,
+                    overwrite: decision.overwriteAll,
+                    overwritePaths: decision.overwritePaths,
+                    skipPaths: decision.skipPaths,
                 });
                 this.closeProgress();
                 if (result.errors?.length) {
                     await showError("Some items could not be transferred", result.errors.join("\n"));
+                } else {
+                    source.clearMarks({ silent: true });
                 }
-                this.setStatus(`${result.completed} item(s) ${move ? "moved" : "copied"}.`);
+                this.setStatus(`${result.completed} item(s) ${move ? "moved" : "copied"}${result.skipped ? `, ${result.skipped} skipped` : ""}.`);
             }
             this.playSuccessSound();
             await target.refresh();
@@ -1016,10 +1101,28 @@ class MkCommander {
     }
 
     async extractArchiveEntries(source, destination, entries, verb = "Extracting") {
-        this.showProgress(`${verb} archive items`, `Extracting ${entries.length} item(s) ...`);
+        const extractable = entries.filter((entry) => !entry.parent);
+        const conflicts = [];
+        for (const entry of extractable) {
+            if (await invoke("path_exists", { path: joinLocal(destination, entry.name) })) {
+                conflicts.push({ name: entry.name, sourcePath: entry.path, targetPath: joinLocal(destination, entry.name) });
+            }
+        }
+        let activeEntries = extractable;
+        if (conflicts.length) {
+            const decision = await this.askOverwriteConflicts(conflicts);
+            if (!decision) return;
+            const skipped = new Set(decision.skipPaths);
+            activeEntries = extractable.filter((entry) => !skipped.has(entry.path));
+            if (!activeEntries.length) {
+                this.setStatus("Nothing extracted — all conflicting items were skipped.");
+                return;
+            }
+        }
+        this.showProgress(`${verb} archive items`, `Extracting ${activeEntries.length} item(s) ...`);
         const payload = {
             sessionId: source.archive.sessionId,
-            entries: entries.filter((entry) => !entry.parent).map((entry) => entry.path),
+            entries: activeEntries.map((entry) => entry.path),
             destination,
             replace: false,
         };
@@ -1049,6 +1152,7 @@ class MkCommander {
                 throw error;
             }
         }
+        source.clearMarks({ silent: true });
         this.playSuccessSound();
         await this.otherPane(source).refresh();
     }
@@ -1066,24 +1170,28 @@ class MkCommander {
         }
         try {
             if (pane.mode === "remote") {
-                const confirmed = await showConfirm(
-                    "Permanently delete remote items",
+                const confirmed = await showListConfirm(
+                    "Delete remote items",
                     `${entries.length} remote item(s) will be deleted permanently. This cannot be undone. Continue?`,
+                    entries.map((entry) => entry.name),
                     { danger: true, okLabel: "Delete permanently" },
                 );
                 if (!confirmed) return;
                 this.showProgress("Deleting remote items", "Deleting ...");
                 const count = await invoke("remote_delete", { paths: entries.map((entry) => entry.path) });
                 this.closeProgress();
+                pane.clearMarks({ silent: true });
                 this.setStatus(`${count} remote item(s) deleted.`);
             } else {
-                const confirmed = await showConfirm(
-                    "Move to Recycle Bin",
+                const confirmed = await showListConfirm(
+                    "Delete items",
                     `${entries.length} item(s) will be moved to the Windows Recycle Bin. Continue?`,
+                    entries.map((entry) => entry.name),
                     { okLabel: "Delete" },
                 );
                 if (!confirmed) return;
                 const count = await invoke("delete_to_trash", { paths: entries.map((entry) => entry.path) });
+                pane.clearMarks({ silent: true });
                 this.setStatus(`${count} item(s) moved to the Recycle Bin.`);
             }
             this.playSuccessSound();

@@ -240,7 +240,7 @@ fn build_status() -> MiseStatus {
 }
 
 /// Strips ANSI colour/OSC sequences so the output console stays readable.
-fn strip_ansi(input: &str) -> String {
+pub(crate) fn strip_ansi(input: &str) -> String {
     let mut output = String::with_capacity(input.len());
     let mut chars = input.chars().peekable();
     while let Some(character) = chars.next() {

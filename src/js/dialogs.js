@@ -503,6 +503,59 @@ export function showConfirm(title, message, options = {}) {
     }).then((value) => value === true);
 }
 
+/**
+ * Confirmation dialog with an overview list of the affected entries
+ * (copy/upload/download/delete). Resolves true only for the OK button;
+ * Cancel/Escape/close resolve false.
+ */
+export function showListConfirm(title, message, items, options = {}) {
+    const visible = items.slice(0, 100);
+    const listHtml = visible.length
+        ? `<ul class="confirm-list">${visible.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}${items.length > visible.length ? `<li>… and ${items.length - visible.length} more</li>` : ""}</ul>`
+        : "";
+    return openModal({
+        title,
+        body: `<p class="dialog-message">${escapeHtml(message)}</p>${listHtml}`,
+        buttons: [
+            { label: options.cancelLabel || "Cancel", value: false, cancel: true },
+            {
+                label: options.okLabel || "OK",
+                value: true,
+                primary: !options.danger,
+                danger: Boolean(options.danger),
+            },
+        ],
+        width: options.width || "480px",
+    }).then((value) => value === true);
+}
+
+/**
+ * Per-conflict overwrite prompt (Total Commander style): Overwrite,
+ * Overwrite all / Skip, Skip all (only when several conflicts exist) and
+ * Cancel. Resolves with the chosen value; Escape resolves "cancel" via
+ * the Cancel button, closing the dialog resolves null - callers treat
+ * both as abort.
+ */
+export function showOverwritePrompt({ name, sourcePath, targetPath, index = 0, total = 1 }) {
+    const many = total > 1;
+    const buttons = [
+        { label: "Overwrite", value: "overwrite", mnemonic: "o", primary: true, danger: true },
+        ...(many ? [{ label: "Overwrite all", value: "overwriteAll", mnemonic: "a", danger: true }] : []),
+        { label: "Skip", value: "skip", mnemonic: "s" },
+        ...(many ? [{ label: "Skip all", value: "skipAll", mnemonic: "k" }] : []),
+        { label: "Cancel", value: "cancel", mnemonic: "c", cancel: true },
+    ];
+    return openModal({
+        title: "File already exists",
+        width: "520px",
+        body: `
+            <p class="dialog-message">A file with this name already exists at the destination${many ? ` (${index + 1} of ${total})` : ""}. Overwrite it?</p>
+            <p class="overwrite-name">${escapeHtml(name)}</p>
+            <p class="dialog-message overwrite-paths">${escapeHtml(sourcePath)}\n→ ${escapeHtml(targetPath)}</p>`,
+        buttons,
+    });
+}
+
 export function promptText(title, label, value = "", options = {}) {
     let inputRef = null;
     return openModal({

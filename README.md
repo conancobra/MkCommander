@@ -13,7 +13,12 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
 
 - Two independent local panels with the classic commander layout.
 - Copy (F5) and move (F6) between panels, create folders (F7), rename (F2),
-  delete (F8/Delete; local files go to the Windows Recycle Bin).
+  delete (F8/Delete; local files go to the Windows Recycle Bin). Copy, move,
+  upload/download and delete always ask first (Total Commander style, with
+  an entry list); existing destination files prompt per file with
+  Overwrite / Overwrite all / Skip / Skip all / Cancel. After a successful
+  copy/move/transfer/delete the marks are cleared automatically; on cancel
+  or error they stay.
 - Multi-select, independent marks (Space, click the left icon column), select
   all (Ctrl+A), mark all visible (Ctrl+M).
 - Sort by **Name**, **Ext**, **Size**, or **Modified**. The column and
@@ -124,9 +129,11 @@ connections; use IPv4 in that case.
 - **Tools → Terminal** toggles a terminal view in the currently active pane
   (left or right, following the active panel focus); clicking again or
   pressing Escape closes it in that pane and returns to the file list.
-- The terminal starts a PowerShell session in the active pane's current
-  directory and executes real shell commands. Input history is available with
-  the arrow keys.
+- The terminal is a real interactive PowerShell session (PTY) in the
+  active pane's current directory: type directly in the terminal view —
+  echo, prompt, Ctrl+C, arrow-key editing/history, Tab completion and
+  interactive programs work like in a console; `cls`/`clear` empties the
+  view including scrollback.
 - Each pane has a compact Git bar at its bottom: base command dropdown
   (`git clone`, `git remote add/set-url origin`, `git fetch`, `git pull`,
   `git push`, `git status`, `git branch`, `git tag`, `git ls-remote`), URL
@@ -191,17 +198,17 @@ Release builds produce:
 
 - `MkCommander.exe` – standalone executable (WebView2 runtime required, which
   is present on current Windows 10/11 systems).
-- `MkCommander_3.7.4_x64-setup.exe` – NSIS installer.
-- `MkCommander_3.7.4_x64_en-US.msi` – MSI installer.
-- `MkCommander_3.7.4.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
+- `MkCommander_3.7.5_x64-setup.exe` – NSIS installer.
+- `MkCommander_3.7.5_x64_en-US.msi` – MSI installer.
+- `MkCommander_3.7.5.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
   Store format; identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`), created from the release EXE
   via `scripts/build-msix.ps1` (not part of `npm run build`).
 
-Current version: **3.7.4** (SemVer in Cargo/npm/Tauri, shown in the window
-title bar as `MkCommander v3.7.4`).
+Current version: **3.7.5** (SemVer in Cargo/npm/Tauri, shown in the window
+title bar as `MkCommander v3.7.5`).
 Versioning rule: versions are only bumped on explicit instruction — then
-the patch version increments by 1 (3.7.4 → 3.7.5 → …); see `CHANGELOG.md`.
+the patch version increments by 1 (3.7.5 → 3.7.6 → …); see `CHANGELOG.md`.
 
 Build outputs live under `src-tauri/target/release/` and
 `src-tauri/target/release/bundle/`.
