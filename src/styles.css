@@ -104,38 +104,117 @@ select:focus {
     height: 100vh;
 }
 
-/* ---------- Top toolbar ---------- */
-#topbar {
+/* ---------- Menu bar ---------- */
+#menubar {
     display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 6px;
+    align-items: stretch;
+    gap: 1px;
+    padding: 2px 4px;
     background: linear-gradient(#333a42, #262c33);
     border-bottom: 1px solid var(--border);
-    flex-wrap: wrap;
-    min-height: 36px;
+    flex: 0 0 auto;
+    position: relative;
+    z-index: 600;
+    user-select: none;
 }
 
-#topbar .title {
-    font-weight: 700;
-    color: var(--accent);
-    letter-spacing: 0.4px;
-    padding: 0 8px 0 2px;
+#menubar .menu {
+    position: relative;
 }
 
-#topbar .separator {
-    width: 1px;
-    height: 22px;
-    background: #16191d;
-    margin: 0 4px;
+#menubar .menu-top {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid transparent;
+    border-radius: 2px;
+    padding: 3px 10px;
+    font-weight: 400;
 }
 
-#topbar button {
-    padding: 3px 8px;
+#menubar .menu-top:hover,
+#menubar .menu-top[aria-expanded="true"] {
+    background: #3a434d;
+    border-color: #111;
 }
 
-#topbar .spacer {
+#menubar .menu-top u {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+#menubar .menu-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    min-width: 270px;
+    background: #2b3138;
+    border: 1px solid #101317;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+    padding: 3px;
+    z-index: 700;
+}
+
+#menubar .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    width: 100%;
+    background: transparent;
+    color: var(--text);
+    border: none;
+    border-radius: 2px;
+    padding: 4px 10px;
+    font-weight: 400;
+    text-align: left;
+}
+
+/* The yellow highlight is owned solely by the shared highlightedIndex
+   state in menubar.js (.highlighted) - never by :hover/:focus-visible,
+   so mouse and keyboard can never mark two items at once. */
+#menubar .menu-item.highlighted {
+    background: var(--accent);
+    color: #191c20;
+}
+
+#menubar .menu-item:focus {
+    outline: none;
+}
+
+#menubar .menu-item u {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+#menubar .menu-item .menu-label {
     flex: 1;
+    white-space: nowrap;
+}
+
+#menubar .menu-item .menu-shortcut {
+    color: var(--text-dim);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+#menubar .menu-item.highlighted .menu-shortcut {
+    color: #4a4433;
+}
+
+#menubar .menu-item.menu-active::before {
+    content: "✓";
+    margin-left: -14px;
+    width: 14px;
+    color: var(--active);
+}
+
+#menubar .menu-item.menu-active.highlighted::before {
+    color: #191c20;
+}
+
+#menubar .menu-separator {
+    height: 1px;
+    background: #111;
+    margin: 3px 4px;
 }
 
 /* ---------- Panes ---------- */
@@ -544,33 +623,6 @@ select:focus {
 #statusbar .status-extra {
     color: var(--text-dim);
     font-size: 11px;
-}
-
-/* ---------- Function key bar ---------- */
-#functionbar {
-    display: flex;
-    gap: 2px;
-    padding: 3px;
-    background: var(--frame-light);
-    border-top: 1px solid var(--border);
-    overflow-x: auto;
-}
-
-#functionbar button {
-    background: #2a3037;
-    color: var(--text);
-    border: 1px solid #111;
-    font-weight: 400;
-    padding: 4px 9px;
-}
-
-#functionbar button:hover {
-    background: #3a434d;
-}
-
-#functionbar button b {
-    color: var(--accent);
-    margin-right: 3px;
 }
 
 /* ---------- Context menu ---------- */

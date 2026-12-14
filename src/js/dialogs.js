@@ -4,6 +4,26 @@ import { escapeHtml } from "./util.js";
 // Basis-Dialog für den Fortschrittsbalken (showProgress in main.js).
 const modal = document.getElementById("modal");
 
+// Mnemonics for the standalone progress dialog (its footer button is built
+// in main.js): same rule as in openModal - Alt+letter always, plain letter
+// only outside text fields, stopped here so nothing leaks to the background.
+modal?.addEventListener("keydown", (event) => {
+    const key = event.key || "";
+    if (key.length !== 1 || !/[a-z]/i.test(key) || event.ctrlKey || event.metaKey) return;
+    const target = event.target;
+    const typing = target instanceof HTMLElement
+        && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT");
+    if (!event.altKey && typing) return;
+    const letter = key.toLowerCase();
+    const button = Array.from(modal.querySelectorAll(".dialog-buttons button[data-mnemonic]"))
+        .find((entry) => entry.dataset.mnemonic === letter && !entry.disabled && entry.getClientRects().length > 0);
+    if (button) {
+        event.preventDefault();
+        event.stopPropagation();
+        button.click();
+    }
+});
+
 // Von openModal verwaltete Dialoge. Jeder Aufruf erzeugt ein eigenes
 // <dialog>-Element. So kann ein Bestätigungsdialog über einem bereits
 // geöffneten Dialog (z. B. "Verzeichnisse synchronisieren") liegen, ohne
@@ -174,12 +194,44 @@ function restoreFocus() {
     if (target) target.focus({ preventScroll: true });
 }
 
-function buttonHtml(button) {
+// Dialog button mnemonics: each footer button gets one unique underlined
+// letter. `button.mnemonic` may pin an explicit letter; otherwise the first
+// still-unused letter of the label is assigned. Alt+<letter> always triggers
+// the button while the dialog is open; a plain letter does so only outside
+// text fields (see the key handler in openModal).
+function assignMnemonic(button, used) {
+    const explicit = typeof button.mnemonic === "string" ? button.mnemonic.toLowerCase() : "";
+    if (explicit && !used.has(explicit)) {
+        used.add(explicit);
+        return explicit;
+    }
+    for (const character of button.label) {
+        const letter = character.toLowerCase();
+        if (/[a-z]/.test(letter) && !used.has(letter)) {
+            used.add(letter);
+            return letter;
+        }
+    }
+    return "";
+}
+
+function labelledHtml(label, mnemonic) {
+    if (!mnemonic) return escapeHtml(label);
+    const characters = [...label];
+    const index = characters.findIndex((character) => character.toLowerCase() === mnemonic);
+    if (index < 0) return escapeHtml(label);
+    const before = escapeHtml(characters.slice(0, index).join(""));
+    const underlined = escapeHtml(characters[index]);
+    const after = escapeHtml(characters.slice(index + 1).join(""));
+    return `${before}<u>${underlined}</u>${after}`;
+}
+
+function buttonHtml(button, mnemonic) {
     const classes = [];
     if (button.primary) classes.push("primary");
     if (button.secondary) classes.push("secondary");
     if (button.danger) classes.push("danger");
-    return `<button type="button" data-value="${escapeHtml(button.value ?? button.label)}" data-keep-open="${button.keepOpen ? "true" : "false"}" class="${classes.join(" ")}">${escapeHtml(button.label)}</button>`;
+    return `<button type="button" data-value="${escapeHtml(button.value ?? button.label)}" data-keep-open="${button.keepOpen ? "true" : "false"}" data-mnemonic="${escapeHtml(mnemonic || "")}" class="${classes.join(" ")}">${labelledHtml(button.label, mnemonic || null)}</button>`;
 }
 
 /**
@@ -208,8 +260,11 @@ export function openModal({
         document.body.appendChild(dialog);
 
         const footer = dialog.querySelector(".dialog-buttons");
+        const usedMnemonics = new Set();
         footer.innerHTML = buttons
-            .map((button) => (button.spacer ? '<span class="spacer"></span>' : buttonHtml(button)))
+            .map((button) => (button.spacer
+                ? '<span class="spacer"></span>'
+                : buttonHtml(button, assignMnemonic(button, usedMnemonics))))
             .join("");
 
         let settled = false;
@@ -275,9 +330,14 @@ export function openModal({
 
         // Tastatursteuerung für den Dialog:
         // - Tab / Shift+Tab: Focus Trap innerhalb des Dialogs
-        // - Pfeiltasten: Auswahl zwischen den Buttons wechseln
-        // - Enter / Leertaste: fokussierten Button auslösen
+        // - Pfeiltasten: Auswahl zwischen den Buttons wechseln; ist der
+        //   scrollbare Body selbst fokussiert, scrollen sie die Anzeige
+        // - PageUp/PageDown/Home/End: Body seitenweise bzw. Anfang/Ende
+        // - Enter / Leertaste: fokussierten Button auslösen; Enter auf dem
+        //   Body löst den Primär-Button aus
         // - Escape: Dialog schließen (Cancel-Button, sonst null)
+        // - Mnemonics: Alt+Buchstabe (immer) bzw. Buchstabe außerhalb von
+        //   Eingabefeldern löst den Button mit diesem Unterstrich aus.
         // In Eingabefeldern bleiben Pfeil-, Tab- und Leertasten normal, damit
         // Textbearbeitung und Checkboxen unverändert funktionieren.
         const keyHandler = (event) => {
@@ -306,11 +366,57 @@ export function openModal({
                 return;
             }
 
+            // Page/Home/End scroll the dialog body (outside text fields,
+            // where these keys keep their native meaning).
+            if (!typing && (event.key === "PageDown" || event.key === "PageUp" || event.key === "Home" || event.key === "End")) {
+                event.preventDefault();
+                event.stopPropagation();
+                const body = dialog.querySelector(".dialog-body");
+                if (body) {
+                    const page = Math.max(40, Math.floor(body.clientHeight * 0.9));
+                    if (event.key === "PageDown") body.scrollTop += page;
+                    else if (event.key === "PageUp") body.scrollTop -= page;
+                    else if (event.key === "Home") body.scrollTop = 0;
+                    else body.scrollTop = body.scrollHeight;
+                }
+                return;
+            }
+
+            // Mnemonics are scoped to this dialog's footer buttons and never
+            // leak to background/main-menu handling (stopped here).
+            if (event.key.length === 1 && /[a-z]/i.test(event.key) && !event.ctrlKey && !event.metaKey) {
+                if (event.altKey || !typing) {
+                    const letter = event.key.toLowerCase();
+                    const mnemonicButton = Array.from(dialog.querySelectorAll(".dialog-buttons button[data-mnemonic]"))
+                        .find((button) => button.dataset.mnemonic === letter
+                            && !button.disabled
+                            && button.getClientRects().length > 0);
+                    if (mnemonicButton) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        mnemonicButton.click();
+                        return;
+                    }
+                }
+            }
+
             if (typing) return;
 
             if (event.key === "ArrowLeft" || event.key === "ArrowUp" || event.key === "ArrowRight" || event.key === "ArrowDown") {
                 event.preventDefault();
                 event.stopPropagation();
+                // In scroll-only dialogs (no fields, e.g. Help -> Keyboard
+                // shortcuts) ArrowUp/Down always scroll the body - whether
+                // focus is on the body or on a footer button. In form
+                // dialogs they keep moving between the footer buttons,
+                // unless the body itself is focused.
+                const bodyElement = dialog.querySelector(".dialog-body");
+                const scrollOnly = !dialog.querySelector("input, select, textarea");
+                if ((event.key === "ArrowUp" || event.key === "ArrowDown")
+                    && (scrollOnly || document.activeElement === bodyElement)) {
+                    bodyElement.scrollTop += (event.key === "ArrowDown" ? 1 : -1) * 48;
+                    return;
+                }
                 const list = Array.from(dialog.querySelectorAll(".dialog-buttons button:not([disabled])"))
                     .filter((button) => button.getClientRects().length > 0);
                 if (!list.length) return;
@@ -329,6 +435,14 @@ export function openModal({
                     event.preventDefault();
                     event.stopPropagation();
                     active.click();
+                } else if (event.key === "Enter" && active === dialog.querySelector(".dialog-body")) {
+                    // Scroll-only dialogs (e.g. Help -> Keyboard shortcuts):
+                    // Enter confirms the primary button while the body is focused.
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const primary = dialog.querySelector(".dialog-buttons button.primary:not([disabled])")
+                        || dialog.querySelector(".dialog-buttons button:not([disabled])");
+                    primary?.click();
                 }
             }
         };
@@ -336,10 +450,25 @@ export function openModal({
 
         dialog.showModal();
         const bodyElement = dialog.querySelector(".dialog-body");
+        // Programmatically focusable by default; scroll-only dialogs get
+        // tabIndex 0 below so Tab/Shift+Tab include the body in the cycle.
+        if (bodyElement) bodyElement.tabIndex = -1;
         if (onMount) onMount(dialog, finish, bodyElement);
 
-        // Startfokus: erster fokussierbarer Button/Option im Dialog.
-        const initial = dialog.querySelector("[autofocus]") || focusableElements(dialog)[0];
+        // Startfokus: [autofocus] zuerst; bei Dialogen ohne Eingabefelder
+        // mit scrollbarer Anzeige der Body selbst (sofort scrollbar und mit
+        // Pfeilen/PageUp/PageDown/Home/End bedienbar), sonst das erste
+        // fokussierbare Element. Spätere Fokussetzungen in onMount
+        // (z. B. setTimeout in promptText) behalten weiterhin Vorrang.
+        const hasFields = Boolean(dialog.querySelector("input, select, textarea"));
+        const scrollable = Boolean(bodyElement) && bodyElement.scrollHeight > bodyElement.clientHeight + 4;
+        // In scroll-only dialogs the body is a regular Tab stop (tabIndex 0)
+        // so Tab/Shift+Tab cycle through it and the footer buttons alike;
+        // form dialogs keep it programmatic-only (-1, outside the trap).
+        if (bodyElement) bodyElement.tabIndex = !hasFields && scrollable ? 0 : -1;
+        const initial = dialog.querySelector("[autofocus]")
+            || (!hasFields && scrollable ? bodyElement : null)
+            || focusableElements(dialog)[0];
         initial?.focus({ preventScroll: true });
     });
 }

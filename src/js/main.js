@@ -1,8 +1,8 @@
 // MkCommander frontend application wiring.
-import { convertFileSrc, invoke, listen } from "./api.js";
+import { appWindow, convertFileSrc, invoke, listen } from "./api.js";
 import { openModal, promptText, showConfirm, showError, showMessage, modal, isDialogOpen } from "./dialogs.js";
+import { initMenuBar } from "./menubar.js";
 import { openMiseDialog } from "./mise.js";
-import { toggleTerminal } from "./terminal.js";
 import { Pane } from "./panes.js";
 import {
     basename,
@@ -59,6 +59,8 @@ class MkCommander {
     }
 
     async start() {
+        // Window title bar shows the program name plus the current version.
+        appWindow.setTitle("MkCommander v3.2.0").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";
@@ -129,36 +131,7 @@ class MkCommander {
     }
 
     wireUi() {
-        const actions = {
-            "btn-view": () => this.previewFocused(),
-            "btn-edit": () => this.editFocused(),
-            "btn-copy": () => this.copyOrMove(false),
-            "btn-move": () => this.copyOrMove(true),
-            "btn-mkdir": () => this.createFolder(),
-            "btn-delete": () => this.deleteSelected(),
-            "btn-rename": () => this.renameSelected(),
-            "btn-multirename": () => this.showMultiRename(),
-            "btn-pack": () => this.packZip(),
-            "btn-extract": () => this.extractSelected(),
-            "btn-find": () => this.showFindDialog(),
-            "btn-compare": () => this.showFileSync(),
-            "btn-sync": () => this.showDirectorySync(),
-            "btn-refresh-all": () => this.refreshBoth(),
-            "btn-swap": () => this.swapPanes(),
-            "btn-connect": () => this.showConnectionDialog(),
-            "btn-disconnect": () => this.disconnectRemote(this.remotePane(), { silent: false }),
-            "btn-hidden": () => this.toggleHidden(),
-            "btn-mise": () => this.showMiseDialog(),
-            "btn-terminal": () => toggleTerminal(this),
-        };
-        for (const [id, handler] of Object.entries(actions)) {
-            document.getElementById(id)?.addEventListener("click", handler);
-        }
-        document.getElementById("functionbar")?.addEventListener("click", (event) => {
-            const button = event.target.closest("button[data-key]");
-            if (!button) return;
-            this.handleFunctionKey(button.dataset.key);
-        });
+        initMenuBar(this);
         document.addEventListener("click", (event) => {
             const menu = document.getElementById("context-menu");
             if (menu && !menu.classList.contains("hidden") && !menu.contains(event.target)) {
@@ -235,28 +208,6 @@ class MkCommander {
         this.setActivePane(this.leftPane);
         this.persistDirectories();
         this.setStatus("Panes swapped.");
-    }
-
-    handleFunctionKey(key) {
-        switch (key) {
-            case "F3": this.previewFocused(); break;
-            case "F4": this.editFocused(); break;
-            case "F5": this.copyOrMove(false); break;
-            case "F6": this.copyOrMove(true); break;
-            case "F7": this.createFolder(); break;
-            case "F8": this.deleteSelected(); break;
-            case "Alt+F7": this.showFindDialog(); break;
-            case "Ctrl+F": this.reconnectLast(); break;
-            case "Ctrl+A": this.activePane.selectAll(); break;
-            case "Ctrl+M": this.activePane.markAllVisible(); break;
-            case "Space": {
-                const pane = this.activePane;
-                pane.toggleMark(pane.selectedIndex);
-                pane.moveSelection(1);
-                break;
-            }
-            default: break;
-        }
     }
 
     wireKeyboard() {
@@ -463,6 +414,7 @@ class MkCommander {
         const remote = this.remotePane();
         document.getElementById("btn-disconnect")?.classList.toggle("hidden", !remote);
         document.getElementById("btn-connect")?.classList.toggle("secondary", Boolean(remote));
+        this.refreshMenuBar?.();
     }
 
     rememberDirectory(pane, path) {
@@ -767,7 +719,7 @@ class MkCommander {
                 <div class="progress-track"><div class="progress-fill"></div></div>
                 <div class="progress-label"></div>
             </div>
-            <div class="dialog-buttons"><button type="button" class="secondary" id="progress-close">Close</button></div>`;
+            <div class="dialog-buttons"><button type="button" class="secondary" id="progress-close" data-mnemonic="c"><u>C</u>lose</button></div>`;
         modal.showModal();
         this.progress = {
             dialog: modal,
@@ -1565,10 +1517,10 @@ class MkCommander {
             body,
             width: "980px",
             buttons: [
-                { label: "Select all", value: "all", secondary: true, keepOpen: true },
-                { label: "Select none", value: "none", secondary: true, keepOpen: true },
+                { label: "Select all", value: "all", secondary: true, keepOpen: true, mnemonic: "a" },
+                { label: "Select none", value: "none", secondary: true, keepOpen: true, mnemonic: "n" },
                 { spacer: true },
-                { label: "Synchronize", value: "sync", primary: true, keepOpen: true },
+                { label: "Synchronize", value: "sync", primary: true, keepOpen: true, mnemonic: "s" },
                 { label: "Close", value: "close", cancel: true },
             ],
             onMount: (dialog, close) => {
@@ -1834,10 +1786,10 @@ class MkCommander {
             body,
             width: "960px",
             buttons: [
-                { label: "Select all", value: "all", secondary: true, keepOpen: true },
-                { label: "Select none", value: "none", secondary: true, keepOpen: true },
+                { label: "Select all", value: "all", secondary: true, keepOpen: true, mnemonic: "a" },
+                { label: "Select none", value: "none", secondary: true, keepOpen: true, mnemonic: "n" },
                 { spacer: true },
-                { label: "Synchronize", value: "sync", primary: true, keepOpen: true },
+                { label: "Synchronize", value: "sync", primary: true, keepOpen: true, mnemonic: "s" },
                 { label: "Close", value: "close", cancel: true },
             ],
             onMount: (dialog, close) => {
@@ -1962,8 +1914,8 @@ class MkCommander {
             body,
             width: "620px",
             buttons: [
-                { label: "Connect", value: "connect", primary: true, keepOpen: true },
-                { label: "Cancel", value: "cancel", cancel: true },
+                { label: "Connect", value: "connect", primary: true, keepOpen: true, mnemonic: "c" },
+                { label: "Cancel", value: "cancel", cancel: true, mnemonic: "a" },
             ],
             onMount: (dialog, close) => {
                 const fields = {
@@ -2149,6 +2101,7 @@ class MkCommander {
     // hidden files are shown, grey (.secondary) when they are hidden.
     updateHiddenFilesUi() {
         document.getElementById("btn-hidden")?.classList.toggle("secondary", !this.showHiddenFiles);
+        document.querySelector('[data-action="hidden"]')?.classList.toggle("menu-active", this.showHiddenFiles);
     }
 
     toggleHidden() {

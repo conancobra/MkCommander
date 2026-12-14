@@ -8,23 +8,67 @@
 </head>
 <body>
 <div id="app">
-    <header id="topbar">
-        <span class="title">MkCommander</span>
-        <button id="btn-rename" title="Rename selected item">Rename</button>
-        <button id="btn-multirename" title="Batch rename selected files">Multi-rename</button>
-        <button id="btn-pack" title="Create ZIP archive from selection">Pack ZIP</button>
-        <button id="btn-extract" title="Extract selected archive items">Extract</button>
-        <span class="separator"></span>
-        <button id="btn-compare" title="Compare files by content">Compare</button>
-        <button id="btn-sync" title="Compare and synchronize directories">Sync</button>
-        <button id="btn-refresh-all" title="Refresh both panes (Ctrl+R)">Refresh</button>
-        <button id="btn-swap" title="Swap panes">Swap panes</button>
-        <span class="separator"></span>
-        <button id="btn-connect" title="Connect to FTP/FTPS/SFTP (Ctrl+F)">FTP</button>
-        <button id="btn-disconnect" title="Disconnect the remote pane" class="secondary hidden">Disconnect</button>
-        <span class="spacer"></span>
-        <button id="btn-hidden" title="Show or hide hidden files" class="secondary">Hidden files</button>
-    </header>
+    <nav id="menubar" aria-label="Main menu">
+        <div class="menu" data-menu="file">
+            <button type="button" class="menu-top" data-mnemonic="f" aria-haspopup="true" aria-expanded="false"><u>F</u>ile</button>
+            <div class="menu-dropdown" role="menu" hidden>
+                <button type="button" class="menu-item" data-action="view" data-mnemonic="w"><span class="menu-label">Vie<u>w</u></span><span class="menu-shortcut">F3</span></button>
+                <button type="button" class="menu-item" data-action="edit" data-mnemonic="i"><span class="menu-label">Ed<u>i</u>t</span><span class="menu-shortcut">F4</span></button>
+                <button type="button" class="menu-item" data-action="copy" data-mnemonic="y"><span class="menu-label">Cop<u>y</u></span><span class="menu-shortcut">F5</span></button>
+                <button type="button" class="menu-item" data-action="move" data-mnemonic="o"><span class="menu-label">M<u>o</u>ve</span><span class="menu-shortcut">F6</span></button>
+                <button type="button" class="menu-item" data-action="mkdir" data-mnemonic="n"><span class="menu-label"><u>N</u>ew folder</span><span class="menu-shortcut">F7</span></button>
+                <button type="button" class="menu-item" data-action="delete" data-mnemonic="d"><span class="menu-label"><u>D</u>elete</span><span class="menu-shortcut">F8</span></button>
+                <div class="menu-separator"></div>
+                <button type="button" class="menu-item" data-action="rename" data-mnemonic="r"><span class="menu-label"><u>R</u>ename</span><span class="menu-shortcut">F2</span></button>
+                <button type="button" class="menu-item" data-action="multirename" data-mnemonic="m"><span class="menu-label"><u>M</u>ulti-rename</span></button>
+                <button type="button" class="menu-item" data-action="pack" data-mnemonic="p"><span class="menu-label"><u>P</u>ack ZIP</span></button>
+                <button type="button" class="menu-item" data-action="extract" data-mnemonic="x"><span class="menu-label">E<u>x</u>tract</span></button>
+            </div>
+        </div>
+        <div class="menu" data-menu="edit">
+            <button type="button" class="menu-top" data-mnemonic="e" aria-haspopup="true" aria-expanded="false"><u>E</u>dit</button>
+            <div class="menu-dropdown" role="menu" hidden>
+                <button type="button" class="menu-item" data-action="select-all" data-mnemonic="s"><span class="menu-label"><u>S</u>elect all</span><span class="menu-shortcut">Ctrl+A</span></button>
+                <button type="button" class="menu-item" data-action="mark-all" data-mnemonic="m"><span class="menu-label"><u>M</u>ark all visible</span><span class="menu-shortcut">Ctrl+M</span></button>
+                <button type="button" class="menu-item" data-action="mark" data-mnemonic="u"><span class="menu-label">Mark / <u>u</u>nmark</span><span class="menu-shortcut">Space</span></button>
+            </div>
+        </div>
+        <div class="menu" data-menu="view">
+            <button type="button" class="menu-top" data-mnemonic="v" aria-haspopup="true" aria-expanded="false"><u>V</u>iew</button>
+            <div class="menu-dropdown" role="menu" hidden>
+                <button type="button" class="menu-item" data-action="hidden" data-mnemonic="l"><span class="menu-label">Toggle hidden fi<u>l</u>es</span></button>
+                <button type="button" class="menu-item" data-action="refresh" data-mnemonic="r"><span class="menu-label"><u>R</u>efresh</span><span class="menu-shortcut">Ctrl+R</span></button>
+                <button type="button" class="menu-item" data-action="refresh-both" data-mnemonic="b"><span class="menu-label">Refresh <u>b</u>oth panes</span></button>
+                <button type="button" class="menu-item" data-action="swap" data-mnemonic="s"><span class="menu-label"><u>S</u>wap panes</span></button>
+            </div>
+        </div>
+        <div class="menu" data-menu="connections">
+            <button type="button" class="menu-top" data-mnemonic="c" aria-haspopup="true" aria-expanded="false"><u>C</u>onnections</button>
+            <div class="menu-dropdown" role="menu" hidden>
+                <button type="button" class="menu-item" data-action="connect" data-mnemonic="n"><span class="menu-label">Co<u>n</u>nect…</span><span class="menu-shortcut">Ctrl+F</span></button>
+                <button type="button" class="menu-item" data-action="reconnect" data-mnemonic="r"><span class="menu-label"><u>R</u>econnect last</span></button>
+                <button type="button" class="menu-item" data-action="disconnect" data-mnemonic="d"><span class="menu-label"><u>D</u>isconnect</span></button>
+            </div>
+        </div>
+        <div class="menu" data-menu="tools">
+            <button type="button" class="menu-top" data-mnemonic="t" aria-haspopup="true" aria-expanded="false"><u>T</u>ools</button>
+            <div class="menu-dropdown" role="menu" hidden>
+                <button type="button" class="menu-item" data-action="find" data-mnemonic="n"><span class="menu-label">Fi<u>n</u>d files…</span><span class="menu-shortcut">Alt+F7</span></button>
+                <button type="button" class="menu-item" data-action="compare" data-mnemonic="a"><span class="menu-label">Comp<u>a</u>re files…</span></button>
+                <button type="button" class="menu-item" data-action="sync" data-mnemonic="s"><span class="menu-label"><u>S</u>ynchronize directories…</span></button>
+                <div class="menu-separator"></div>
+                <button type="button" class="menu-item" data-action="mise" data-mnemonic="m"><span class="menu-label"><u>M</u>ise packages…</span></button>
+                <button type="button" class="menu-item" data-action="terminal" data-mnemonic="i"><span class="menu-label">Term<u>i</u>nal</span></button>
+            </div>
+        </div>
+        <div class="menu" data-menu="help">
+            <button type="button" class="menu-top" data-mnemonic="h" aria-haspopup="true" aria-expanded="false"><u>H</u>elp</button>
+            <div class="menu-dropdown" role="menu" hidden>
+                <button type="button" class="menu-item" data-action="shortcuts" data-mnemonic="k"><span class="menu-label"><u>K</u>eyboard shortcuts…</span></button>
+                <button type="button" class="menu-item" data-action="about" data-mnemonic="a"><span class="menu-label"><u>A</u>bout MkCommander…</span></button>
+            </div>
+        </div>
+    </nav>
 
     <main id="panes">
         <section class="pane" id="pane-left" data-side="left">
@@ -137,23 +181,6 @@
             </div>
         </section>
     </main>
-
-    <footer id="functionbar">
-        <button data-key="F3"><b>F3</b>View</button>
-        <button data-key="F4"><b>F4</b>Edit</button>
-        <button data-key="F5"><b>F5</b>Copy</button>
-        <button data-key="F6"><b>F6</b>Move</button>
-        <button data-key="F7"><b>F7</b>New folder</button>
-        <button data-key="F8"><b>F8</b>Delete</button>
-        <button data-key="Alt+F7"><b>Alt+F7</b>Find</button>
-        <button data-key="Ctrl+F"><b>Ctrl+F</b>Connect</button>
-        <span class="spacer"></span>
-        <button data-key="Ctrl+A"><b>Ctrl+A</b>Select all</button>
-        <button data-key="Ctrl+M"><b>Ctrl+M</b>Mark all</button>
-        <button data-key="Space"><b>Space</b>Mark</button>
-        <button id="btn-mise" class="secondary" title="mise package manager: search, install, and manage global tools"><b>Mise</b>Packages</button>
-        <button id="btn-terminal" class="secondary" title="Toggle integrated terminal in the right pane (Escape closes)">Terminal</button>
-    </footer>
 
     <div id="statusbar">
         <span class="status-text">Ready</span>

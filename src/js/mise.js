@@ -521,9 +521,9 @@ export async function openMiseDialog() {
         width: "min(900px, 94vw)",
         body: BODY_HTML,
         buttons: [
-            { label: INSTALL_URL, value: "site", secondary: true, keepOpen: true },
+            { label: INSTALL_URL, value: "site", secondary: true, keepOpen: true, mnemonic: "m" },
             { spacer: true },
-            { label: "Close", value: "close", cancel: true, keepOpen: true },
+            { label: "Close", value: "close", cancel: true, keepOpen: true, mnemonic: "c" },
         ],
         onMount(dialog, finish, body) {
             setup(dialog, finish, body);

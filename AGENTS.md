@@ -35,8 +35,17 @@ Run commands from the project root (the directory containing `package.json`).
 Outputs:
 
 - `src-tauri/target/release/mkcommander.exe` (and Tauri launcher)
-- `src-tauri/target/release/bundle/nsis/MkCommander_1.0.0_x64-setup.exe`
-- `src-tauri/target/release/bundle/msi/MkCommander_1.0.0_x64_en-US.msi`
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.2.0_x64-setup.exe`
+- `src-tauri/target/release/bundle/msi/MkCommander_3.2.0_x64_en-US.msi`
+
+Versioning: the displayed version is `X.YZ` with two fraction digits
+(currently **3.02**) and grows by **+0.01 with every change** (3.02 →
+3.03 …). Cargo/npm/Tauri store it as SemVer `X.Y.0`; on each version bump
+update `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` (version and
+window `title`), `package.json` (and the lockfile root entries), the About
+text in `js/menubar.js`, the `setTitle("MkCommander v…")` call in
+`js/main.js`, the installer file names in the docs, and add a
+`CHANGELOG.md` entry.
 
 Prerequisites: Rust stable with MSVC, Visual Studio C++ Build Tools + Windows
 SDK, Node.js 20+, WebView2 runtime.

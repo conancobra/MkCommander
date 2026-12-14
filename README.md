@@ -25,7 +25,7 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
   refresh (Ctrl+R).
 - When leaving a folder, the cursor returns to the folder you came from.
 - Hidden files are shown by default and can be toggled.
-- Swap panes and refresh both panes from the toolbar.
+- Swap panes and refresh both panes from the **View** menu.
 - Context menu with Open, Open with…, Show in Explorer, View, Edit, Rename,
   Copy/Move, Delete, Pack ZIP, Extract, Properties, hidden-file toggle, and
   refresh.
@@ -107,7 +107,7 @@ connections; use IPv4 in that case.
 
 ### mise — Global Tool Manager
 
-- **Mise** button at the end of the function bar opens a modal dialog.
+- **Tools → Mise packages…** opens a modal dialog.
 - Live package search while typing (via `mise search` in the Rust backend);
   results show tool name, description, and URL.
 - Selecting a package and pressing Enter runs `mise use -g <package>`; the CLI
@@ -121,10 +121,9 @@ connections; use IPv4 in that case.
 
 ### Integrated terminal
 
-- **Terminal** button in the function bar (next to Mise) toggles a terminal
-  view in the currently active pane (left or right, following the active
-  panel focus); clicking again or pressing Escape closes it in that pane and
-  returns to the file list.
+- **Tools → Terminal** toggles a terminal view in the currently active pane
+  (left or right, following the active panel focus); clicking again or
+  pressing Escape closes it in that pane and returns to the file list.
 - The terminal starts a PowerShell session in the active pane's current
   directory and executes real shell commands. Input history is available with
   the arrow keys.
@@ -171,6 +170,14 @@ connections; use IPv4 in that case.
 | Ctrl+F | Reconnect last remote connection |
 | Alt+W | Play/pause preview media |
 | ← / → | Previous / next panel (when list focused) |
+| Alt+F10 | Open menu bar (then arrow keys + Enter, or underlined letters) |
+| Alt+<underlined letter> | In dialogs: trigger the marked button (e.g. Alt+C = Connect); inside menus the underlined letters work the same way |
+| Alt+F/E/V/C/T/H | Open File/Edit/View/Connections/Tools/Help menu directly |
+
+All commands are also available in the top menu bar (File, Edit, View,
+Connections, Tools, Help). Help → Keyboard shortcuts… lists every shortcut
+and Help → About… summarizes the program; the underlined letter in each
+menu title and item is its mnemonic.
 
 ## Download and install
 
@@ -178,8 +185,13 @@ Release builds produce:
 
 - `MkCommander.exe` – standalone executable (WebView2 runtime required, which
   is present on current Windows 10/11 systems).
-- `MkCommander_1.0.0_x64-setup.exe` – NSIS installer.
-- `MkCommander_1.0.0_x64_en-US.msi` – MSI installer.
+- `MkCommander_3.2.0_x64-setup.exe` – NSIS installer.
+- `MkCommander_3.2.0_x64_en-US.msi` – MSI installer.
+
+Current version: **3.02** (stored as SemVer `3.2.0` in Cargo/npm/Tauri and
+shown in the window title bar as `MkCommander v3.2.0`).
+Versioning rule: every change increments the displayed version by 0.01
+(3.02 → 3.03 → …); see `CHANGELOG.md`.
 
 Build outputs live under `src-tauri/target/release/` and
 `src-tauri/target/release/bundle/`.
