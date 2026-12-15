@@ -1,17 +1,17 @@
 # MkCommander – Technical documentation
 
-This document describes the implementation of MkCommander 3.7.5, the Rust +
+This document describes the implementation of MkCommander 3.7.6, the Rust +
 Tauri 2 rewrite of the JavaFX application CsCommander. It covers architecture,
 module responsibilities, data flow, security decisions, build and packaging,
 and known limitations.
 
 Last updated: 13 December 2026.
 
-Versioning: plain SemVer `X.Y.Z` (currently **3.7.5**); versions are only
+Versioning: plain SemVer `X.Y.Z` (currently **3.7.6**); versions are only
 bumped on explicit instruction — then the patch component increments
-by 1 (3.7.5 → 3.7.6 …), and the
+by 1 (3.7.6 → 3.7.7 …), and the
 displayed form equals the stored form. The window title
-bar shows program name plus stored form (`MkCommander v3.7.5`, from
+bar shows program name plus stored form (`MkCommander v3.7.6`, from
 `tauri.conf.json` and reinforced via `setTitle` in `main.js`).
 `node scripts/check-version.mjs` verifies that all version locations
 (Cargo, Tauri config/title, npm + lockfiles, About text, installer names
@@ -307,8 +307,14 @@ Thin wrapper over `window.__TAURI__.core.invoke`.
 ### 4.5 `main.js`
 
 - App bootstrap: settings, drives, initial panes, event listeners.
-- Global keyboard handling (Tab, F2–F8, Delete, Alt+F7, Ctrl+F/A/M/R, Alt+W,
-  Space, arrows, PageUp/Down, Home/End, Escape, context menu).
+- Global keyboard handling (Tab, F2–F8, Delete, Alt+F7, Ctrl+F/A/M/R/D,
+  Alt+W, Space, arrows, PageUp/Down, Home/End, Escape, context menu).
+  Ctrl+F opens the slim profile picker (`showProfilePicker`, saved
+  profiles only, no auto-connect; the full Connect dialog from the
+  Connections menu is unchanged); Ctrl+D disconnects only when a remote
+  session is active and otherwise falls through unhandled. After a
+  connect, the status text reads `Connected to <protocol>: <host>` and
+  the status-extra shows `Ctrl+D disconnects — <remote path>`.
 - Quick search: a letter/digit typed while the list has focus opens a small
   search bar at the active pane's bottom edge and jumps to the first entry
   whose name starts with the typed prefix (case-insensitive). Backspace
@@ -474,9 +480,9 @@ clone only needs `npm install`.
 
 - `src-tauri/target/release/mkcommander.exe` and the Tauri launcher
   `MkCommander.exe` app.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.5_x64-setup.exe`.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.5_x64_en-US.msi`.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.5.0_x64.msix` (and
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.6_x64-setup.exe`.
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.6_x64_en-US.msi`.
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.6.0_x64.msix` (and
   `.msixupload`) via `scripts/build-msix.ps1` — MSIX for the Microsoft
   Store with the Partner Center identity (`ConanCobra.MkCommander`,
   publisher `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`, package family

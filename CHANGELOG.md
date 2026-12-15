@@ -2,13 +2,24 @@
 
 ## Versioning rule
 
-Plain SemVer `X.Y.Z` (currently 3.7.5): versions are only bumped and
+Plain SemVer `X.Y.Z` (currently 3.7.6): versions are only bumped and
 released on explicit instruction — then the **patch** component increments
 by 1 (3.7.0 → 3.7.1 → 3.7.2 …); stored and displayed forms are identical.
 (Earlier entries 3.00–3.07 used a two-digit display scheme.) On each bump update
 `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package.json`
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
+
+## 3.7.6
+
+- Ctrl+F opens a slim saved-profile picker (arrow keys + Enter, mouse
+  click/double-click, Escape cancels; nothing connects automatically).
+  The full Connect dialog from the Connections menu is unchanged.
+- After connecting, the status bar shows `Connected to <protocol>:
+  <host>` with a `Ctrl+D disconnects` hint; Ctrl+D disconnects an active
+  remote session and is not blocked when none is active.
+- Removed the mark gutter column left of "Name" — the lists now have
+  only Name, Ext, Size and Modified; marked names stay red.
 
 ## 3.7.5
 

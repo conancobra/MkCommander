@@ -291,7 +291,7 @@ select:focus {
 /* ---------- File list ---------- */
 .list-header {
     display: grid;
-    grid-template-columns: 46px minmax(60px, 1fr) 58px 82px 118px;
+    grid-template-columns: minmax(60px, 1fr) 58px 82px 118px;
     background: #2e343b;
     border-bottom: 1px solid var(--border);
     font-size: 11px;
@@ -364,7 +364,7 @@ select:focus {
 
 .file-row {
     display: grid;
-    grid-template-columns: 46px minmax(60px, 1fr) 58px 82px 118px;
+    grid-template-columns: minmax(60px, 1fr) 58px 82px 118px;
     height: var(--row-height);
     line-height: var(--row-height);
     font-size: 12px;
@@ -422,20 +422,6 @@ select:focus {
 
 .file-row.marked.directory .name-text {
     color: #ff8a84;
-}
-
-.mark-box {
-    width: 14px;
-    height: 14px;
-    flex: 0 0 14px;
-    border: 1px solid #20242a;
-    background: #2a2f36;
-    border-radius: 2px;
-}
-
-.file-row.marked .mark-box {
-    background: var(--marked);
-    border-color: #b53c36;
 }
 
 .type-icon {
@@ -826,6 +812,43 @@ body.dialog-dragging dialog.dragging {
 .overwrite-paths {
     opacity: 0.85;
     word-break: break-all;
+}
+
+/* Slim profile picker (Ctrl+F): selectable list, yellow current row. */
+.profile-list {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    max-height: 260px;
+    overflow: auto;
+    border: 1px solid #111;
+    background: #161a1e;
+    outline: none;
+}
+
+.profile-list li {
+    display: flex;
+    gap: 10px;
+    padding: 6px 8px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.profile-list li.selected {
+    background: var(--row-selected);
+    color: #161a1e;
+}
+
+.profile-list-name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.profile-list-target {
+    opacity: 0.8;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Developer dialog links: bright on the grey dialog background (the

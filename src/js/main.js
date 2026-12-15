@@ -62,7 +62,7 @@ class MkCommander {
 
     async start() {
         // Window title bar shows the program name plus the current version.
-        appWindow.setTitle("MkCommander v3.7.5").catch(() => {});
+        appWindow.setTitle("MkCommander v3.7.6").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";
@@ -325,7 +325,16 @@ class MkCommander {
             }
 
             if (ctrl && event.key.toLowerCase() === "f") {
-                this.reconnectLast();
+                this.showProfilePicker();
+            } else if (ctrl && event.key.toLowerCase() === "d") {
+                const remote = this.remotePane();
+                if (remote) {
+                    this.disconnectRemote(remote);
+                } else {
+                    // No active connection: do not block Ctrl+D, leave it
+                    // to its normal/default meaning.
+                    handled = false;
+                }
             } else if (event.altKey && event.key === "F7") {
                 this.showFindDialog();
             } else if (event.altKey && event.key.toLowerCase() === "w") {
@@ -430,7 +439,12 @@ class MkCommander {
         this.rightPane?.setActive(pane === this.rightPane);
         pane.body.focus();
         const statusExtra = document.querySelector("#statusbar .status-extra");
-        if (statusExtra) statusExtra.textContent = pane.displayPath();
+        if (statusExtra) {
+            const remote = this.remotePane();
+            statusExtra.textContent = remote
+                ? `Ctrl+D disconnects — ${remote.displayPath()}`
+                : pane.displayPath();
+        }
     }
 
     otherPane(pane) {
@@ -499,6 +513,12 @@ class MkCommander {
         const remote = this.remotePane();
         document.getElementById("btn-disconnect")?.classList.toggle("hidden", !remote);
         document.getElementById("btn-connect")?.classList.toggle("secondary", Boolean(remote));
+        const statusExtra = document.querySelector("#statusbar .status-extra");
+        if (statusExtra) {
+            statusExtra.textContent = remote
+                ? `Ctrl+D disconnects — ${remote.displayPath()}`
+                : (this.activePane?.displayPath?.() || "");
+        }
         this.refreshMenuBar?.();
     }
 
@@ -2122,6 +2142,77 @@ class MkCommander {
         });
     }
 
+    // Slim profile picker for Ctrl+F: only choose from the saved profiles
+    // and connect; nothing connects automatically and Escape cancels. The
+    // full Connect dialog (Connections menu) stays untouched.
+    async showProfilePicker() {
+        const profiles = this.settings.profiles || [];
+        if (!profiles.length) {
+            await openModal({
+                title: "Connect to a saved profile",
+                width: "440px",
+                body: `<p class="dialog-message">No saved FTP profiles yet. Use Connections → Connect… to enter a server once and save it as a profile.</p>`,
+                buttons: [{ label: "Cancel", value: "cancel", cancel: true, primary: true }],
+            });
+            return;
+        }
+
+        let selectedIndex = 0;
+        const last = this.settings.last_connection;
+        if (last) {
+            const lastIndex = profiles.findIndex(
+                (profile) => profile.host === last.host && profile.protocol === last.protocol,
+            );
+            if (lastIndex >= 0) selectedIndex = lastIndex;
+        }
+
+        const chosen = await openModal({
+            title: "Connect to a saved profile",
+            width: "480px",
+            body: `
+                <p class="dialog-message">Select a profile and press Enter (or double-click) to connect:</p>
+                <ul class="profile-list" tabindex="0" autofocus>
+                    ${profiles.map((profile, index) => `<li data-index="${index}" class="${index === selectedIndex ? "selected" : ""}"><span class="profile-list-name">${escapeHtml(profile.name)}</span><span class="profile-list-target">${escapeHtml(profile.protocol)} ${escapeHtml(profile.host)}${profile.port ? `:${escapeHtml(profile.port)}` : ""}</span></li>`).join("")}
+                </ul>`,
+            buttons: [
+                { label: "Connect", value: "connect", primary: true, mnemonic: "c" },
+                { label: "Cancel", value: "cancel", cancel: true },
+            ],
+            onMount: (dialog) => {
+                const list = dialog.querySelector(".profile-list");
+                const rows = Array.from(list?.querySelectorAll("li") || []);
+                const applySelection = (index) => {
+                    selectedIndex = Math.max(0, Math.min(rows.length - 1, index));
+                    rows.forEach((row, rowIndex) => row.classList.toggle("selected", rowIndex === selectedIndex));
+                    rows[selectedIndex]?.scrollIntoView({ block: "nearest" });
+                };
+                const confirmSelection = () => {
+                    dialog.querySelector('[data-value="connect"]')?.click();
+                };
+                rows.forEach((row, index) => {
+                    row.addEventListener("click", () => applySelection(index));
+                    row.addEventListener("dblclick", () => {
+                        applySelection(index);
+                        confirmSelection();
+                    });
+                });
+                list?.addEventListener("keydown", (event) => {
+                    if (event.key === "ArrowDown") { event.preventDefault(); event.stopPropagation(); applySelection(selectedIndex + 1); }
+                    else if (event.key === "ArrowUp") { event.preventDefault(); event.stopPropagation(); applySelection(selectedIndex - 1); }
+                    else if (event.key === "PageDown") { event.preventDefault(); event.stopPropagation(); applySelection(selectedIndex + 10); }
+                    else if (event.key === "PageUp") { event.preventDefault(); event.stopPropagation(); applySelection(selectedIndex - 10); }
+                    else if (event.key === "Home") { event.preventDefault(); event.stopPropagation(); applySelection(0); }
+                    else if (event.key === "End") { event.preventDefault(); event.stopPropagation(); applySelection(rows.length - 1); }
+                    else if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); confirmSelection(); }
+                });
+            },
+        });
+
+        if (chosen !== "connect") return;
+        const profile = profiles[selectedIndex];
+        if (profile) await this.connectRemote({ ...profile });
+    }
+
     async showConnectionDialog(prefill = null) {
         const profiles = this.settings.profiles || [];
         const last = prefill || this.settings.last_connection || null;
@@ -2261,7 +2352,7 @@ class MkCommander {
             this.setActivePane(target);
             this.updateRemoteUi();
             this.playSuccessSound();
-            this.setStatus(`Connected to ${info.protocol} ${info.host} as ${info.username}.`);
+            this.setStatus(`Connected to ${info.protocol}: ${info.host}`);
             try {
                 await invoke("last_connection_save", {
                     connection: {

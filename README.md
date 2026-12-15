@@ -19,7 +19,8 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
   Overwrite / Overwrite all / Skip / Skip all / Cancel. After a successful
   copy/move/transfer/delete the marks are cleared automatically; on cancel
   or error they stay.
-- Multi-select, independent marks (Space, click the left icon column), select
+- Multi-select, independent marks (Space; marked names are shown in
+  red), select
   all (Ctrl+A), mark all visible (Ctrl+M).
 - Sort by **Name**, **Ext**, **Size**, or **Modified**. The column and
   direction are global and remembered across folders and restarts.
@@ -75,9 +76,13 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
 - Browse FTP, explicit FTPS, or SFTP in either panel. Only **one** remote
   connection exists at a time; connecting again reuses the selected panel and
   resets the previous one.
-- The **FTP** button in the top bar and Ctrl+F reconnect always open the
-  connection in the currently active pane (left or right); reconnecting does
-  not force a previously saved side or switch panes.
+- The **FTP** button in the top bar opens the full connection dialog.
+  Ctrl+F opens a slim saved-profile picker instead (choose a profile,
+  Enter/click connects; Escape cancels — nothing connects automatically).
+  Connections always open in the currently active pane (left or right)
+  without forcing a previously saved side. After connecting, the status
+  bar shows `Connected to FTP: <host>` and a `Ctrl+D disconnects` hint;
+  Ctrl+D disconnects an active connection and is not blocked otherwise.
 - Password authentication; SFTP always verifies the host key against the
   user's OpenSSH `~/.ssh/known_hosts` file.
 - FTPS verifies the server certificate.
@@ -179,7 +184,8 @@ connections; use IPv4 in that case.
 | Ctrl+M | Mark all visible |
 | Ctrl+R | Refresh active panel |
 | Alt+F7 | Find files |
-| Ctrl+F | Reconnect last remote connection |
+| Ctrl+F | Connect to a saved profile (picker dialog) |
+| Ctrl+D | Disconnect remote connection (when connected) |
 | Alt+W | Play/pause preview media |
 | ← / → | Previous / next panel (when list focused) |
 | Alt+F10 | Open menu bar (then arrow keys + Enter, or underlined letters) |
@@ -198,17 +204,17 @@ Release builds produce:
 
 - `MkCommander.exe` – standalone executable (WebView2 runtime required, which
   is present on current Windows 10/11 systems).
-- `MkCommander_3.7.5_x64-setup.exe` – NSIS installer.
-- `MkCommander_3.7.5_x64_en-US.msi` – MSI installer.
-- `MkCommander_3.7.5.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
+- `MkCommander_3.7.6_x64-setup.exe` – NSIS installer.
+- `MkCommander_3.7.6_x64_en-US.msi` – MSI installer.
+- `MkCommander_3.7.6.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
   Store format; identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`), created from the release EXE
   via `scripts/build-msix.ps1` (not part of `npm run build`).
 
-Current version: **3.7.5** (SemVer in Cargo/npm/Tauri, shown in the window
-title bar as `MkCommander v3.7.5`).
+Current version: **3.7.6** (SemVer in Cargo/npm/Tauri, shown in the window
+title bar as `MkCommander v3.7.6`).
 Versioning rule: versions are only bumped on explicit instruction — then
-the patch version increments by 1 (3.7.5 → 3.7.6 → …); see `CHANGELOG.md`.
+the patch version increments by 1 (3.7.6 → 3.7.7 → …); see `CHANGELOG.md`.
 
 Build outputs live under `src-tauri/target/release/` and
 `src-tauri/target/release/bundle/`.

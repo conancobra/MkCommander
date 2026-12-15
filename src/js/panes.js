@@ -804,7 +804,6 @@ export class Pane {
             const size = entry.directory ? "<DIR>" : formatSize(entry.size);
             html += `
                 <div class="${classes.join(" ")}" data-index="${index}" data-key="${escapeHtml(key)}">
-                    <div class="cell-mark"><span class="mark-box"></span></div>
                     <div class="cell-name">
                         <span class="type-icon">${fileIcon(entry)}</span>
                         <span class="name-text">${escapeHtml(entry.name)}</span>
@@ -822,11 +821,6 @@ export class Pane {
         const rowElement = event.target.closest(".file-row");
         if (!rowElement) return;
         const index = Number(rowElement.dataset.index);
-        if (event.target.closest(".cell-mark")) {
-            event.preventDefault();
-            this.toggleMark(index);
-            return;
-        }
         const entry = this.entries[index];
         if (!entry) return;
         if (event.shiftKey && this.anchorIndex >= 0) {

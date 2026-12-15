@@ -40,7 +40,8 @@ const SHORTCUT_ROWS = [
     ["Ctrl+M", "Mark all visible"],
     ["Ctrl+R", "Refresh active pane"],
     ["Alt+F7", "Find files"],
-    ["Ctrl+F", "Connect / reconnect remote"],
+    ["Ctrl+F", "Connect to a saved profile"],
+    ["Ctrl+D", "Disconnect remote (when connected)"],
     ["Alt+W", "Play/pause preview media"],
     ["Arrow keys", "Navigate lists and open menus"],
     ["PageUp / PageDown", "Page through the list"],
@@ -66,7 +67,7 @@ function showAbout() {
     openModal({
         title: "About MkCommander",
         width: "min(560px, 92vw)",
-        body: `<p><strong>MkCommander 3.7.5</strong> — native dual-pane file manager for Windows 10/11
+        body: `<p><strong>MkCommander 3.7.6</strong> — native dual-pane file manager for Windows 10/11
             (Rust + Tauri 2, no Java runtime, no Electron).</p>
             <p>Features: local, FTP/FTPS/SFTP and archive panels; F3 preview (text, image, PDF,
             audio/video); F4 editor; multi-rename; find; compare and synchronize; ZIP/7z archives.</p>
