@@ -8,7 +8,10 @@
 //
 // Fallback chain per key: selected language -> English -> the key itself
 // (never an empty string, never an exception). Invalid locale files are
-// ignored and also fall back to English.
+// ignored and also fall back to English. The backend serves en/de from
+// copies embedded in the binary (see src-tauri/src/locales.rs), so the
+// chain ends at real English text even in the packaged Store build where
+// the working directory is unknown and the asset fetch may fail.
 //
 // Sync rule (see AGENTS.md): every new/changed UI string must be added as
 // a key to en.json AND to every other language file in the folder
@@ -62,6 +65,11 @@ export async function initI18n(preferred) {
         fallbackMessages = await loadLocale("en");
     } catch {
         fallbackMessages = {};
+    }
+    if (!Object.keys(fallbackMessages).length) {
+        // Should be unreachable (the backend embeds en.json), but never
+        // fail silently: raw keys in the UI are the symptom to report.
+        console.error("MkCommander: built-in English locale unavailable; UI texts will fall back to keys.");
     }
     await discoverLanguages();
     const wanted = preferred && preferred !== "en" && fallbackMessages

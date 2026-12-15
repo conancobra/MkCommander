@@ -146,7 +146,12 @@ export class Pane {
         this.preview = new PreviewController(this);
 
         this.pathInput = this.el.querySelector(".path-input");
-        this.driveSelect = this.el.querySelector(".drive");
+        this.driveBox = this.el.querySelector(".drive");
+        this.driveBtn = this.el.querySelector(".drive-btn");
+        this.driveMenu = this.el.querySelector(".drive-menu");
+        this.driveOpen = false;
+        this.driveHighlight = -1;
+        this.driveActiveRoot = "";
         this.filterInput = this.el.querySelector(".filter-input");
         this.cloneInput = this.el.querySelector(".clone-input");
         this.gitInputHighlight = this.el.querySelector(".git-input-highlight");
@@ -210,6 +215,9 @@ export class Pane {
         } else {
             this.badge.textContent = "";
         }
+        // Keep the drive short display (C:\) in sync with every navigation,
+        // not only with explicit drive changes.
+        this.updateDriveOptions();
     }
 
     wireEvents() {
@@ -283,8 +291,58 @@ export class Pane {
         this.pathInput.addEventListener("blur", () => {
             this.pathInput.value = this.displayPath();
         });
-        this.driveSelect.addEventListener("change", () => {
-            this.app.changeDrive(this, this.driveSelect.value);
+        this.driveBtn?.addEventListener("click", (event) => {
+            if (this.driveBtn.disabled) return;
+            event.stopPropagation();
+            this.setDriveOpen(!this.driveOpen, !this.driveOpen);
+        });
+        this.driveMenu?.addEventListener("click", (event) => {
+            const row = event.target.closest(".drive-option");
+            if (row) this.selectDrive(row.dataset.root);
+        });
+        this.driveBox?.addEventListener("keydown", (event) => {
+            if (this.mode !== "local" || this.driveBtn?.disabled) return;
+            if (event.key === "Tab") {
+                if (this.driveOpen) this.setDriveOpen(false);
+                return;
+            }
+            const rows = this.driveRows();
+            if (!this.driveOpen) {
+                if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.setDriveOpen(true, true);
+                    if (event.key === "ArrowUp") this.focusDriveRow(rows.length - 1);
+                }
+                return;
+            }
+            if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                this.setDriveOpen(false);
+                this.driveBtn?.focus({ preventScroll: true });
+            } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                event.stopPropagation();
+                const current = this.driveHighlight >= 0
+                    ? this.driveHighlight
+                    : rows.findIndex((row) => row.dataset.root === this.driveActiveRoot);
+                const base = current >= 0 ? current : 0;
+                this.focusDriveRow(event.key === "ArrowDown" ? base + 1 : base - 1);
+            } else if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                event.stopPropagation();
+                const row = event.target.closest?.(".drive-option")
+                    || rows[this.driveHighlight]
+                    || rows.find((entry) => entry.dataset.root === this.driveActiveRoot)
+                    || rows[0];
+                if (row) this.selectDrive(row.dataset.root);
+            }
+        });
+        document.addEventListener("click", (event) => {
+            if (this.driveOpen && this.driveBox && !this.driveBox.contains(event.target)) {
+                this.setDriveOpen(false);
+            }
         });
         this.filterInput.addEventListener("input", () => {
             this.filter = this.filterInput.value.trim();
@@ -296,7 +354,9 @@ export class Pane {
         this.el.querySelector(".btn-show-list").addEventListener("click", () => {
             this.preview.close();
             this.app.setStatus(t("git.fileListShown"));
-            this.body.focus();
+            // This pane shows its list again and becomes the active pane,
+            // also when activated by keyboard from the Tab cycle.
+            this.app.setActivePane(this);
         });
         this.el.querySelectorAll(".list-header [data-col]").forEach((header) => {
             header.addEventListener("click", () => {
@@ -1175,15 +1235,74 @@ export class Pane {
         this.updateDriveOptions();
     }
 
+    driveRows() {
+        return Array.from(this.driveMenu?.querySelectorAll(".drive-option") || []);
+    }
+
+    focusDriveRow(index) {
+        const rows = this.driveRows();
+        if (!rows.length) return;
+        this.driveHighlight = ((index % rows.length) + rows.length) % rows.length;
+        rows.forEach((row, rowIndex) => row.classList.toggle("highlighted", rowIndex === this.driveHighlight));
+        rows[this.driveHighlight].focus({ preventScroll: true });
+    }
+
+    setDriveOpen(open, focusRow = false) {
+        this.driveOpen = open;
+        if (!this.driveMenu || !this.driveBtn) return;
+        this.driveMenu.classList.toggle("hidden", !open);
+        this.driveBtn.setAttribute("aria-expanded", String(open));
+        if (!open) {
+            this.driveRows().forEach((row) => row.classList.remove("highlighted"));
+            return;
+        }
+        const rows = this.driveRows();
+        const activeIndex = rows.findIndex((row) => row.dataset.root === this.driveActiveRoot);
+        this.driveHighlight = activeIndex >= 0 ? activeIndex : 0;
+        rows.forEach((row, rowIndex) => row.classList.toggle("highlighted", rowIndex === this.driveHighlight));
+        if (focusRow && rows[this.driveHighlight]) {
+            rows[this.driveHighlight].focus({ preventScroll: true });
+        }
+    }
+
+    selectDrive(root) {
+        if (!root) return;
+        // Closed display always shows only the short root (C:\); the full
+        // label is visible in the open list (and in the tooltip).
+        if (this.driveBtn) this.driveBtn.textContent = root;
+        this.driveActiveRoot = root;
+        this.setDriveOpen(false);
+        this.app.changeDrive(this, root);
+    }
+
     updateDriveOptions() {
+        if (!this.driveBtn || !this.driveMenu) return;
         const drives = this.app.drives || [];
-        this.driveSelect.innerHTML = drives
-            .map((drive) => `<option value="${escapeHtml(drive.root)}">${escapeHtml(drive.label)}</option>`)
-            .join("");
+        const wasOpen = this.driveOpen && this.mode === "local";
+        const hadFocus = wasOpen && this.driveMenu.contains(document.activeElement);
         const current = String(this.localPath || "");
         const match = drives.find((drive) => current.toLowerCase().startsWith(drive.root.toLowerCase()));
-        this.driveSelect.value = match ? match.root : drives[0]?.root || "";
-        this.driveSelect.disabled = this.mode !== "local";
+        this.driveActiveRoot = match?.root || drives[0]?.root || "";
+        // Closed: short root only (C:\). Open list: full label (C:\ (System)).
+        this.driveBtn.textContent = this.driveActiveRoot;
+        this.driveBtn.title = match?.label || "";
+        this.driveBtn.disabled = this.mode !== "local" || drives.length === 0;
+        this.driveMenu.innerHTML = drives
+            .map((drive) => {
+                const active = drive.root === this.driveActiveRoot;
+                return `<div class="drive-option${active ? " active" : ""}" role="option" aria-selected="${active}" tabindex="-1" data-root="${escapeHtml(drive.root)}"><span class="drive-check">${active ? "✓" : ""}</span><span class="drive-label">${escapeHtml(drive.label)}</span></div>`;
+            })
+            .join("");
+        this.driveMenu.classList.toggle("hidden", !wasOpen);
+        this.driveBtn.setAttribute("aria-expanded", String(wasOpen));
+        this.driveOpen = wasOpen;
+        if (wasOpen) {
+            const rows = this.driveRows();
+            const activeIndex = rows.findIndex((row) => row.dataset.root === this.driveActiveRoot);
+            this.driveHighlight = activeIndex >= 0 ? activeIndex : 0;
+            rows.forEach((row, rowIndex) => row.classList.toggle("highlighted", rowIndex === this.driveHighlight));
+            if (hadFocus) this.focusDriveRow(this.driveHighlight);
+        }
     }
 
     setHidden(show) {

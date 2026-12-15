@@ -52,6 +52,18 @@ if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurs
 New-Item -ItemType Directory -Path $assets -Force | Out-Null
 
 Copy-Item -LiteralPath $exe -Destination (Join-Path $staging "mkcommander.exe") -Force
+
+# Language files travel inside the package next to the EXE. The Store
+# install directory layout makes the working directory unreliable for
+# finding locales/, and the backend searches <exe dir>\locales first
+# (in addition to the en/de copies embedded in the binary itself).
+$localesSrc = Join-Path $root "src\locales"
+if (-not (Test-Path -LiteralPath (Join-Path $localesSrc "en.json"))) {
+    throw "English locale missing at $localesSrc\en.json - cannot build the MSIX package without it."
+}
+$localesDest = Join-Path $staging "locales"
+New-Item -ItemType Directory -Path $localesDest -Force | Out-Null
+Copy-Item -Path (Join-Path $localesSrc "*.json") -Destination $localesDest -Force
 foreach ($name in @("StoreLogo.png", "Square44x44Logo.png", "Square71x71Logo.png", "Square150x150Logo.png", "Square310x310Logo.png")) {
     $source = Join-Path $iconsDir $name
     if (-not (Test-Path -LiteralPath $source)) { throw "Icon missing: $source" }

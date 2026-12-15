@@ -78,6 +78,15 @@ button.danger {
     border-color: #7a2321;
 }
 
+button.danger:hover {
+    background: #b8403c;
+}
+
+button.danger:focus-visible {
+    outline: 2px solid #ffb3b0;
+    outline-offset: 1px;
+}
+
 button:disabled {
     opacity: 0.45;
     cursor: default;
@@ -315,6 +324,78 @@ select:focus {
 .pane-toolbar .drive {
     width: 74px;
     flex: 0 0 auto;
+    position: relative;
+}
+
+.pane-toolbar .drive-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    background: #23282e;
+    color: var(--text);
+    border: 1px solid #111;
+    border-radius: 3px;
+    padding: 3px 6px;
+    font-weight: 400;
+}
+
+.pane-toolbar .drive-btn::after {
+    content: "▾";
+    font-size: 10px;
+    color: var(--text-dim);
+}
+
+.pane-toolbar .drive-btn:hover {
+    background: #2e343b;
+}
+
+.pane-toolbar .drive-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.drive-menu {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    min-width: 220px;
+    max-height: 280px;
+    overflow-y: auto;
+    background: #2b3138;
+    border: 1px solid #101317;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+    padding: 3px;
+    border-radius: 3px;
+    z-index: 1000;
+    color: var(--text);
+}
+
+.drive-menu.hidden {
+    display: none;
+}
+
+.drive-option {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 2px;
+    cursor: default;
+    white-space: nowrap;
+    outline: none;
+}
+
+.drive-option.highlighted {
+    background: var(--accent);
+    color: #191c20;
+}
+
+.drive-option .drive-check {
+    width: 14px;
+    flex: 0 0 auto;
+    text-align: center;
 }
 
 .pane-toolbar .path-input {
@@ -566,6 +647,16 @@ select:focus {
     justify-content: flex-start;
     background: #1b1f24;
     position: relative;
+}
+
+.preview-content:focus {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+}
+
+.preview-panel button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
 }
 
 .preview-content img {

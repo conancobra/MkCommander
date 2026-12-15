@@ -16,7 +16,8 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
   delete (F8/Delete; local files go to the Windows Recycle Bin). Copy, move,
   upload/download and delete always ask first (Total Commander style, with
   an entry list); existing destination files prompt per file with
-  Overwrite / Overwrite all / Skip / Skip all / Cancel. After a successful
+  Overwrite / Overwrite all / Skip / Skip all / Cancel. The confirming
+  button of delete/remove dialogs is highlighted in red. After a successful
   copy/move/transfer/delete the marks are cleared automatically; on cancel
   or error they stay.
 - Multi-select, independent marks (Space; marked names are shown in
@@ -26,7 +27,9 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
   direction are global and remembered across folders and restarts.
 - Drive selector with follow rule: if the other panel already shows the
   selected drive, its current folder is adopted; otherwise the last folder used
-  on that drive is restored.
+  on that drive is restored. Closed, the selector shows only the short root
+  (`C:\`); the open list shows the full label (`C:\ (System)`). The display
+  stays in sync on every navigation.
 - Path field with direct entry, folder picker, parent button (Backspace/↑) and
   refresh (Ctrl+R).
 - When leaving a folder, the cursor returns to the folder you came from.
@@ -34,7 +37,8 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
 - Swap panes and refresh both panes from the **View** menu.
 - Context menu with Open, Open with…, Show in Explorer, View, Edit, Rename,
   Copy/Move, Delete, Pack ZIP, Extract, Properties, hidden-file toggle, and
-  refresh.
+  refresh. Every entry has a unique underlined mnemonic letter (localized)
+  that activates it directly from the keyboard.
 
 ### Preview (F3)
 
@@ -52,6 +56,12 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
   WebView2 cannot decode fall back to the system player.
 - Remote files are downloaded to a temporary file and cached per remote path.
 - Archive entries are not previewed directly; copy them out first.
+- Keyboard in the preview: while a preview is open, Tab cycles through the
+  preview controls (show-list button, PDF previous/next page, media
+  controls) and the preview area, then back to the source file list
+  (Shift+Tab reverses) instead of switching panes. Arrow/Page/Home/End keys
+  scroll the content or turn PDF pages; F3 (or Escape) inside the preview
+  closes it and returns focus to the file list.
 
 ### Editor (F4)
 
@@ -159,8 +169,11 @@ connections; use IPv4 in that case.
 - Success sound after completed operations (bundled MP3 with WebAudio and
   system-beep fallbacks).
 - UI languages: English (`en.json`, default) and German (`de.json`) ship in
-  `locales/` (also embedded under `src/locales/`); switch via the language
-  selector in the status bar — the choice is saved in the settings.
+  `locales/` (also embedded under `src/locales/`, bundled as installer
+  resources, packed into the MSIX package, and embedded into the binary as
+  a fallback so packaged Store builds always show real texts); switch via
+  the language selector in the status bar — the choice is saved in the
+  settings.
   Additional languages: copy any `*.json` file from `locales/`, translate
   its values, and drop it as e.g. `fr.json` next to the executable (or into
   the project `locales/` folder when running from source) — it appears in
@@ -216,17 +229,17 @@ Release builds produce:
 
 - `MkCommander.exe` – standalone executable (WebView2 runtime required, which
   is present on current Windows 10/11 systems).
-- `MkCommander_3.7.9_x64-setup.exe` – NSIS installer.
-- `MkCommander_3.7.9_x64_en-US.msi` – MSI installer.
-- `MkCommander_3.7.9.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
+- `MkCommander_3.7.10_x64-setup.exe` – NSIS installer.
+- `MkCommander_3.7.10_x64_en-US.msi` – MSI installer.
+- `MkCommander_3.7.10.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
   Store format; identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`), created from the release EXE
   via `scripts/build-msix.ps1` (not part of `npm run build`).
 
-Current version: **3.7.9** (SemVer in Cargo/npm/Tauri, shown in the window
-title bar as `MkCommander v3.7.9`).
+Current version: **3.7.10** (SemVer in Cargo/npm/Tauri, shown in the window
+title bar as `MkCommander v3.7.10`).
 Versioning rule: versions are only bumped on explicit instruction — then
-the patch version increments by 1 (3.7.9 → 3.7.10 → …); see `CHANGELOG.md`.
+the patch version increments by 1 (3.7.10 → 3.7.11 → …); see `CHANGELOG.md`.
 
 Build outputs live under `src-tauri/target/release/` and
 `src-tauri/target/release/bundle/`.

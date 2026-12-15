@@ -1,6 +1,6 @@
 [package]
 name = "mkcommander"
-version = "3.7.9"
+version = "3.7.10"
 description = "MkCommander - native dual-pane file manager"
 authors = ["ConanCobra"]
 edition = "2021"

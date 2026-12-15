@@ -2,13 +2,41 @@
 
 ## Versioning rule
 
-Plain SemVer `X.Y.Z` (currently 3.7.9): versions are only bumped and
+Plain SemVer `X.Y.Z` (currently 3.7.10): versions are only bumped and
 released on explicit instruction — then the **patch** component increments
 by 1 (3.7.0 → 3.7.1 → 3.7.2 …); stored and displayed forms are identical.
 (Earlier entries 3.00–3.07 used a two-digit display scheme.) On each bump update
 `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package.json`
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
+
+## 3.7.10
+
+- Drive selector: replaced the native select with a custom dropdown -
+  closed it shows only the short root (`C:\`), the open list shows the
+  full label (`C:\ (System)`); the display now stays in sync on every
+  navigation, not only on drive changes. Fully keyboard operable
+  (arrows/Enter/Escape, click-outside closes). Drive labels in the open
+  list use the `C:\ (System)` format.
+- Destructive confirmations: the confirm button of delete/remove dialogs
+  is highlighted red (local Recycle-Bin delete included, now also
+  localized via `common.delete`); Cancel stays neutral.
+- File/folder context menu mnemonics: every entry carries a unique
+  underlined letter (localized in en/de, enforced by check-locales) and
+  opens/activates by letter key; arrows/Enter/Escape unchanged.
+- F3 preview keyboard control: while a preview is open, Tab cycles
+  source list -> preview controls (show-list, PDF prev/next, media,
+  open-with-default) -> preview area -> back to the source list
+  (Shift+Tab reverses) instead of switching panes. Arrow/Page/Home/End
+  keys scroll text/other content and turn PDF pages; F3 (or Escape)
+  inside the preview closes it and restores focus to the source list.
+- Store/MSIX locale fix: en/de are now also embedded into the binary
+  (backend `locale_read` fallback) and the CSP allows the frontend asset
+  fetch (`connect-src 'self'`), so the packaged Store build no longer
+  shows raw JSON keys when the external `locales/` folder is not found.
+  `locales/*.json` is bundled as a Tauri resource (new
+  `src-tauri/locales/` mirror kept in sync by the locale tooling) and
+  copied into the MSIX package next to the EXE.
 
 ## 3.7.9
 

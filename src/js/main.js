@@ -63,7 +63,7 @@ class MkCommander {
 
     async start() {
         // Window title bar shows the program name plus the current version.
-        appWindow.setTitle("MkCommander v3.7.9").catch(() => {});
+        appWindow.setTitle("MkCommander v3.7.10").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";
@@ -262,6 +262,19 @@ class MkCommander {
                     } else if (event.key === "Escape") {
                         closeMenu();
                         return;
+                    } else if (
+                        event.key.length === 1
+                        && /[a-zäöüß]/i.test(event.key)
+                        && !event.ctrlKey && !event.metaKey && !event.altKey
+                    ) {
+                        const letter = event.key.toLowerCase();
+                        const mnemonicIndex = menuItems.findIndex((el) => el.dataset.mnemonic === letter);
+                        if (mnemonicIndex >= 0) {
+                            highlight(mnemonicIndex);
+                            const focused = menuItems[mnemonicIndex];
+                            closeMenu();
+                            focused.click();
+                        }
                     }
                 } else if (event.key === "Escape") {
                     menu.classList.add("hidden");
@@ -276,7 +289,22 @@ class MkCommander {
             const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
             if (event.key === "Tab") {
                 event.preventDefault();
-                if (!isDialogOpen()) this.switchPane();
+                if (!isDialogOpen()) {
+                    // F3 view mode: Tab cycles through the preview controls
+                    // instead of switching to the other main pane - and
+                    // cycles back to the source list at the end.
+                    const previewPane = typing ? null : this.previewPaneForFocus();
+                    const panel = previewPane?.el.querySelector(".preview-panel");
+                    const inPreview = Boolean(panel?.contains(document.activeElement));
+                    const onReturnBody = Boolean(
+                        previewPane && document.activeElement === this.otherPane(previewPane).body,
+                    );
+                    if (previewPane && (inPreview || onReturnBody)) {
+                        this.cyclePreviewFocus(previewPane, event.shiftKey ? -1 : 1);
+                    } else {
+                        this.switchPane();
+                    }
+                }
                 return;
             }
             if (isDialogOpen()) return;
@@ -286,6 +314,46 @@ class MkCommander {
             if (!pane) return;
             const ctrl = event.ctrlKey || event.metaKey;
             let handled = true;
+
+            // F3 view mode, focus inside the preview panel: F3 closes the
+            // preview (and disables automatic preview, like toggling it
+            // from the list), Escape closes it without touching the auto
+            // flag - both return focus to the source list via
+            // setActivePane. Enter/Space on a preview button or media
+            // element keeps its native activation (no list action behind
+            // it); arrows/Page/Home/End/Space-on-content scroll the
+            // content or turn PDF pages (see PreviewController).
+            const viewPane = this.previewPaneForFocus();
+            const viewPanel = viewPane?.el.querySelector(".preview-panel");
+            if (viewPane && viewPanel?.contains(document.activeElement)) {
+                if (event.key === "F3") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.automaticPreviewEnabled = false;
+                    viewPane.preview.close();
+                    this.setStatus(t("status.previewClosed"));
+                    this.setActivePane(this.otherPane(viewPane));
+                    return;
+                }
+                if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    viewPane.preview.close();
+                    this.setActivePane(this.otherPane(viewPane));
+                    return;
+                }
+                const activeTag = document.activeElement?.tagName;
+                if ((event.key === "Enter" || event.key === " ")
+                    && (activeTag === "BUTTON" || activeTag === "AUDIO" || activeTag === "VIDEO")) {
+                    return;
+                }
+                if (event.key === "Enter" && document.activeElement === viewPane.preview.content) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    return;
+                }
+                if (viewPane.preview.handlePreviewKey(event)) return;
+            }
 
             // Quick search (incremental prefix search in the active pane
             // list): typing while the list has focus opens a small search
@@ -455,6 +523,40 @@ class MkCommander {
 
     otherPane(pane) {
         return pane === this.leftPane ? this.rightPane : this.leftPane;
+    }
+
+    // The pane whose preview currently owns the F3 view mode for keyboard
+    // purposes: normally the opposite pane (preview lives there), or the
+    // active pane itself when the user clicked into its preview panel.
+    previewPaneForFocus() {
+        const active = this.activePane;
+        if (!active) return null;
+        const other = this.otherPane(active);
+        if (other.preview?.isOpen) return other;
+        if (active.preview?.isOpen) return active;
+        return null;
+    }
+
+    // Tab cycle while a preview is open: source list body -> preview
+    // controls (show-list button, PDF prev/next, ...) -> content area ->
+    // back to the source list. Shift+Tab walks the same stops backwards.
+    // When the cycle lands back on the list, setActivePane restores that
+    // pane as active (and focuses its body) like a normal pane switch.
+    cyclePreviewFocus(previewPane, direction) {
+        const returnPane = this.otherPane(previewPane);
+        const stops = [returnPane.body, ...previewPane.preview.focusableControls()];
+        if (stops.length <= 1) {
+            this.setActivePane(returnPane);
+            return;
+        }
+        let index = stops.indexOf(document.activeElement);
+        if (index < 0) index = 0;
+        const next = (index + direction + stops.length) % stops.length;
+        if (next === 0) {
+            this.setActivePane(returnPane);
+            return;
+        }
+        stops[next].focus({ preventScroll: true });
     }
 
     ensureQuickSearchBar(pane) {
@@ -676,6 +778,7 @@ class MkCommander {
         } else {
             this.otherPane(this.activePane).preview.close();
             this.setStatus(t("status.autoPreviewDisabled"));
+            this.activePane?.body.focus();
         }
     }
 
@@ -713,6 +816,7 @@ class MkCommander {
                 other.preview.close();
                 this.automaticPreviewEnabled = false;
                 this.setStatus(t("status.previewClosed"));
+                pane.body.focus();
                 return;
             }
             this.automaticPreviewEnabled = true;
@@ -725,6 +829,7 @@ class MkCommander {
             other.preview.close();
             this.automaticPreviewEnabled = false;
             this.setStatus(t("status.previewClosed"));
+            pane.body.focus();
             return;
         }
         this.automaticPreviewEnabled = true;
@@ -1265,7 +1370,7 @@ class MkCommander {
                     t("delete.itemsTitle"),
                     t("delete.recycleMessage", { count: entries.length }),
                     entries.map((entry) => entry.name),
-                    { okLabel: "Delete" },
+                    { danger: true, okLabel: t("common.delete") },
                 );
                 if (!confirmed) return;
                 const count = await invoke("delete_to_trash", { paths: entries.map((entry) => entry.path) });
@@ -2564,6 +2669,31 @@ class MkCommander {
             add(t("context.leaveArchive"), () => pane.goUp(), pane.archiveHistory.length > 0 || Boolean(pane.archive?.dir));
         }
         menu.innerHTML = "";
+        // Localized mnemonics like in the menu bar: the <u> letter of the
+        // translated label is the keyboard letter; duplicates within this
+        // menu are reassigned to the next unused letter of the label.
+        // Rendering escapes the plain text first, only the chosen letter
+        // is wrapped in <u>.
+        const usedMnemonics = new Set();
+        const mnemonicFor = (label) => {
+            const plain = String(label).replace(/<\/?u>/g, "");
+            let letter = /<u>(.*?)<\/u>/.exec(String(label))?.[1]?.trim().toLowerCase() || "";
+            if (!/^[a-zäöüß]$/.test(letter) || usedMnemonics.has(letter)) {
+                letter = [...plain.toLowerCase()].find(
+                    (character) => /^[a-zäöüß]$/.test(character) && !usedMnemonics.has(character),
+                ) || "";
+            }
+            if (letter) usedMnemonics.add(letter);
+            let html = escapeHtml(plain);
+            if (letter) {
+                const characters = [...plain];
+                const index = characters.findIndex((character) => character.toLowerCase() === letter);
+                if (index >= 0) {
+                    html = `${escapeHtml(characters.slice(0, index).join(""))}<u>${escapeHtml(characters[index])}</u>${escapeHtml(characters.slice(index + 1).join(""))}`;
+                }
+            }
+            return { letter, html };
+        };
         for (const item of items) {
             if (item.separator) {
                 const separator = document.createElement("div");
@@ -2573,7 +2703,9 @@ class MkCommander {
             }
             const element = document.createElement("div");
             element.className = `menu-item${item.enabled ? "" : " disabled"}`;
-            element.textContent = item.label;
+            const { letter, html } = mnemonicFor(item.label);
+            element.innerHTML = html;
+            if (letter) element.dataset.mnemonic = letter;
             element.tabIndex = -1;
             element.setAttribute("role", "menuitem");
             element.addEventListener("click", () => {

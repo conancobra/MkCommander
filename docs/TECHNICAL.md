@@ -1,17 +1,17 @@
 # MkCommander – Technical documentation
 
-This document describes the implementation of MkCommander 3.7.9, the Rust +
+This document describes the implementation of MkCommander 3.7.10, the Rust +
 Tauri 2 rewrite of the JavaFX application CsCommander. It covers architecture,
 module responsibilities, data flow, security decisions, build and packaging,
 and known limitations.
 
 Last updated: 13 December 2026.
 
-Versioning: plain SemVer `X.Y.Z` (currently **3.7.9**); versions are only
+Versioning: plain SemVer `X.Y.Z` (currently **3.7.10**); versions are only
 bumped on explicit instruction — then the patch component increments
-by 1 (3.7.9 → 3.7.10 …), and the
+by 1 (3.7.10 → 3.7.11 …), and the
 displayed form equals the stored form. The window title
-bar shows program name plus stored form (`MkCommander v3.7.9`, from
+bar shows program name plus stored form (`MkCommander v3.7.10`, from
 `tauri.conf.json` and reinforced via `setTitle` in `main.js`).
 `node scripts/check-version.mjs` verifies that all version locations
 (Cargo, Tauri config/title, npm + lockfiles, About text, installer names
@@ -60,7 +60,8 @@ MkCommander/
 │  ├─ js/preview.js             Text/image/PDF/audio/video preview
 │  ├─ js/dialogs.js             Promise-based modal dialogs
 │  ├─ js/i18n.js                JSON locales (en fallback), t(), applyI18n()
-│  ├─ locales/                  en.json (base), de.json, further languages
+│  ├─ locales/                  en.json (base), de.json, further languages;
+│  │                              en/de also embedded into the binary (fallback)
 │  ├─ js/util.js                Formatting, icons, wildcard matching, paths
 │  └─ vendor/                   pdf.min.mjs, pdf.worker.min.mjs
 ├─ src-tauri/
@@ -69,6 +70,7 @@ MkCommander/
 │  ├─ tauri.conf.json           Window, CSP, asset protocol, bundle targets
 │  ├─ capabilities/default.json
 │  ├─ icons/
+│  ├─ locales/                  bundle-resource mirror of src/locales/*.json
 │  └─ src/
 │     ├─ main.rs                Tauri entry point
 │     ├─ lib.rs                 Builder, window restore/persist, command registry
@@ -86,7 +88,8 @@ MkCommander/
      ├─ mise.rs                mise detection, search, command execution/install
 │     ├─ sync.rs                Local scan, sync selections and copy
 │     ├─ dialogs.rs             Native pickers, home dir, intro video, file stamp
-│     └─ remote/mod.rs          FTP/FTPS/SFTP sessions, transfers, scan/sync
+│     ├─ locales.rs             Locale discovery; en/de embedded in the binary
+     └─ remote/mod.rs          FTP/FTPS/SFTP sessions, transfers, scan/sync
 └─ docs/
    ├─ TECHNICAL.md               this file
    ├─ DEVIATIONS.md              deliberate differences to the Java original
@@ -133,7 +136,9 @@ MkCommander/
   `directory`, `size`, `modifiedMs`, `modified`, `extension`, `baseName`, and
   `hidden`.
 - `list_drives()` enumerates `A:`–`Z:` and reads volume labels with
-  `GetVolumeInformationW`.
+  `GetVolumeInformationW`. The DTO `label` is the full display text
+  (`C:\ (System)`); the drive dropdown shows only the root (`C:\`) while
+  closed and the full label in the open list.
 - `create_folder`, `rename_path`, `properties`, `path_exists`,
   `is_directory`, `parent_path`, `directory_size`, `files_equal`.
 - `copy_entries` / `move_entries` accept `sources`, `target_dir`,
@@ -305,6 +310,12 @@ Thin wrapper over `window.__TAURI__.core.invoke`.
   page controls and zoom, audio/video elements with play/pause.
 - Preview replaces the list in the opposite pane; “Show file list” closes it.
 - Remote preview uses a downloaded temp file cached by remote path.
+- Keyboard: `focusableControls()` lists the preview-panel stops (head
+  button, PDF prev/next, media, unsupported button, then the content area);
+  `handlePreviewKey()` scrolls text/other content with arrows/Page/Home/End
+  and turns PDF pages (`prevPdfPage`/`nextPdfPage`). Tab cycling
+  (source list ↔ preview stops) and F3/Escape close with focus restore live
+  in `main.js` (`cyclePreviewFocus`, `previewPaneForFocus`).
 
 ### 4.5 `main.js`
 
@@ -499,9 +510,9 @@ clone only needs `npm install`.
 
 - `src-tauri/target/release/mkcommander.exe` and the Tauri launcher
   `MkCommander.exe` app.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.9_x64-setup.exe`.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.9_x64_en-US.msi`.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.9.0_x64.msix` (and
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.10_x64-setup.exe`.
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.10_x64_en-US.msi`.
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.10.0_x64.msix` (and
   `.msixupload`) via `scripts/build-msix.ps1` — MSIX for the Microsoft
   Store with the Partner Center identity (`ConanCobra.MkCommander`,
   publisher `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`, package family

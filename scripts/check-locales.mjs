@@ -2,7 +2,12 @@
 // - every shipped language file has exactly the keys of en.json
 //   (no missing keys - the frontend would fall back to English, but new
 //   UI text must be translated in ALL existing language files)
-// - the project-root locales/ copies are identical to src/locales/
+// - the project-root locales/ and src-tauri/locales/ mirror copies are
+//   identical to src/locales/
+// - every context-menu label (CONTEXT_LABEL_KEYS) carries exactly one
+//   <u>...</u> mnemonic and the letters are unique within the file,
+//   otherwise letter-key activation in the context menu would be
+//   ambiguous (hard failure, no warning-only mode)
 // Run: node scripts/check-locales.mjs
 import { readFile, readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -11,8 +16,31 @@ import { fileURLToPath } from "node:url";
 const root = dirname(fileURLToPath(new URL(".", import.meta.url)));
 const srcDir = join(root, "src", "locales");
 const rootDir = join(root, "locales");
+const tauriDir = join(root, "src-tauri", "locales");
 
 const load = async (dir, file) => JSON.parse(await readFile(join(dir, file), "utf8"));
+
+// Labels of the file/folder context menu (showContextMenu in main.js).
+// Error-title keys such as context.openWithFailed are not menu entries
+// and intentionally carry no mnemonic.
+const CONTEXT_LABEL_KEYS = [
+  "context.open",
+  "context.openWith",
+  "context.showInExplorer",
+  "context.viewOpposite",
+  "context.edit",
+  "context.rename",
+  "context.copy",
+  "context.move",
+  "context.delete",
+  "context.packZip",
+  "context.extract",
+  "context.properties",
+  "context.toggleHiddenFiles",
+  "context.refresh",
+  "context.disconnect",
+  "context.leaveArchive",
+];
 
 const files = (await readdir(srcDir)).filter((name) => name.endsWith(".json")).sort();
 const english = await load(srcDir, "en.json");
@@ -31,19 +59,42 @@ for (const file of files) {
       errors.push(`${file}: key "${key}" is empty or not a string`);
     }
   }
+  const mnemonicOwners = new Map();
+  for (const key of CONTEXT_LABEL_KEYS) {
+    const value = data[key];
+    if (typeof value !== "string") continue; // missing keys are reported above
+    const marks = [...value.matchAll(/<u>(.*?)<\/u>/g)];
+    const openCount = (value.match(/<u>/g) || []).length;
+    if (marks.length !== 1 || openCount !== 1) {
+      errors.push(`${file}: context label "${key}" must contain exactly one <u>...</u> mnemonic (found ${openCount})`);
+      continue;
+    }
+    const letter = marks[0][1].trim().toLowerCase();
+    if (!/^[a-zäöüß]$/.test(letter)) {
+      errors.push(`${file}: context label "${key}" mnemonic "${marks[0][1]}" is not a single letter`);
+      continue;
+    }
+    if (mnemonicOwners.has(letter)) {
+      errors.push(`${file}: duplicate context-menu mnemonic "${letter}" for "${mnemonicOwners.get(letter)}" and "${key}"`);
+    } else {
+      mnemonicOwners.set(letter, key);
+    }
+  }
 }
 
-for (const file of files) {
-  let rootText;
-  try {
-    rootText = await readFile(join(rootDir, file), "utf8");
-  } catch {
-    errors.push(`locales/${file} is missing - run: node scripts/sync-locales.mjs`);
-    continue;
-  }
-  const srcText = await readFile(join(srcDir, file), "utf8");
-  if (rootText.replace(/\r\n/g, "\n") !== srcText.replace(/\r\n/g, "\n")) {
-    errors.push(`locales/${file} differs from src/locales/${file} - run: node scripts/sync-locales.mjs`);
+for (const [copyDir, label] of [[rootDir, "locales"], [tauriDir, "src-tauri/locales"]]) {
+  for (const file of files) {
+    let copyText;
+    try {
+      copyText = await readFile(join(copyDir, file), "utf8");
+    } catch {
+      errors.push(`${label}/${file} is missing - run: node scripts/sync-locales.mjs`);
+      continue;
+    }
+    const srcText = await readFile(join(srcDir, file), "utf8");
+    if (copyText.replace(/\r\n/g, "\n") !== srcText.replace(/\r\n/g, "\n")) {
+      errors.push(`${label}/${file} differs from src/locales/${file} - run: node scripts/sync-locales.mjs`);
+    }
   }
 }
 

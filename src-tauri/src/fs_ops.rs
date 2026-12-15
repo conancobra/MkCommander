@@ -275,7 +275,7 @@ fn list_drives_inner() -> Vec<DriveDto> {
             let display = if label.is_empty() {
                 root.clone()
             } else {
-                format!("{root} — {label}")
+                format!("{root} ({label})")
             };
             drives.push(DriveDto { root, label: display });
         }

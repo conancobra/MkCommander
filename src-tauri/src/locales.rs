@@ -1,14 +1,32 @@
 //! External locale discovery: additional `<name>.json` language files can
 //! be dropped into a `locales` folder next to the executable (or into the
 //! bundled resources) and are offered in the UI language selector next to
-//! the built-in en/de shipped in the frontend assets. Invalid files are
-//! ignored by the frontend, which falls back to English.
+//! the built-in en/de. The shipped en/de files are also embedded into the
+//! binary (include_str!), so locale_read always has a working fallback -
+//! important in the packaged MSIX/Store build, where neither the working
+//! directory nor a writable install folder can be relied on and the
+//! frontend fetch of the asset copy may be unavailable. Invalid external
+//! files are ignored by the frontend, which falls back to English.
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
 use tauri::{AppHandle, Manager};
+
+/// Built-in locales, compiled into the binary from the canonical copies in
+/// src/locales/ (kept in sync with the project-root locales/ copies by
+/// scripts/check-locales.mjs).
+const EMBEDDED_EN: &str = include_str!("../../src/locales/en.json");
+const EMBEDDED_DE: &str = include_str!("../../src/locales/de.json");
+const EMBEDDED_LOCALES: [(&str, &str); 2] = [("en", EMBEDDED_EN), ("de", EMBEDDED_DE)];
+
+fn embedded_locale(name: &str) -> Option<&'static str> {
+    EMBEDDED_LOCALES
+        .iter()
+        .find(|(locale, _)| *locale == name)
+        .map(|(_, content)| *content)
+}
 
 fn valid_locale_name(name: &str) -> bool {
     !name.is_empty()
@@ -21,6 +39,9 @@ fn locale_dirs(app: &AppHandle) -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     if let Ok(resource) = app.path().resource_dir() {
         dirs.push(resource.join("locales"));
+        // Bundle resources may also land flattened in the resource root
+        // depending on the installer (NSIS/MSI/MSIX), so look there too.
+        dirs.push(resource);
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(parent) = exe.parent() {
@@ -36,7 +57,10 @@ fn locale_dirs(app: &AppHandle) -> Vec<PathBuf> {
 
 #[tauri::command]
 pub fn locale_list(app: AppHandle) -> Vec<String> {
-    let mut names = BTreeSet::new();
+    let mut names: BTreeSet<String> = EMBEDDED_LOCALES
+        .iter()
+        .map(|(name, _)| name.to_string())
+        .collect();
     for dir in locale_dirs(&app) {
         let Ok(entries) = fs::read_dir(&dir) else {
             continue;
@@ -58,18 +82,25 @@ pub fn locale_list(app: AppHandle) -> Vec<String> {
 
 #[tauri::command]
 pub fn locale_read(app: AppHandle, name: String) -> Option<String> {
-    // English is the fixed shipped base; an external en.json must never
-    // override it.
-    if !valid_locale_name(&name) || name == "en" {
+    if !valid_locale_name(&name) {
         return None;
     }
+    // English is the fixed shipped base; an external en.json must never
+    // override it. Serve the copy embedded in the binary so the frontend
+    // fallback chain always ends at real English text, never at raw keys -
+    // even when the asset fetch is unavailable (Store/MSIX build).
+    if name == "en" {
+        return Some(EMBEDDED_EN.to_string());
+    }
+    // User-supplied files (next to the exe, resources, dev folders) win
+    // over the embedded copy so edited translations take effect.
     for dir in locale_dirs(&app) {
         let candidate = dir.join(format!("{name}.json"));
         if let Ok(text) = fs::read_to_string(&candidate) {
             return Some(text);
         }
     }
-    None
+    embedded_locale(&name).map(|content| content.to_string())
 }
 
 /// Opens the given language file in the user's default editor so it can be
@@ -97,7 +128,11 @@ pub fn open_locale_editor(app: AppHandle, name: String, content: Option<String>)
     let path = match target {
         Some(found) => found,
         None => {
-            let content = content.ok_or_else(|| format!("Language file not found: {name}.json"))?;
+            // The frontend may not be able to fetch the asset copy (Store
+            // build); the embedded copy is the materialization source then.
+            let content = content
+                .or_else(|| embedded_locale(&name).map(|embedded| embedded.to_string()))
+                .ok_or_else(|| format!("Language file not found: {name}.json"))?;
             let dir = std::env::current_exe()
                 .ok()
                 .and_then(|exe| exe.parent().map(|parent| parent.join("locales")))
@@ -109,4 +144,34 @@ pub fn open_locale_editor(app: AppHandle, name: String, content: Option<String>)
         }
     };
     crate::shell::open_default(path.to_string_lossy().into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    #[test]
+    fn embedded_locales_cover_en_and_de() {
+        let en = embedded_locale("en").expect("embedded en.json");
+        let de = embedded_locale("de").expect("embedded de.json");
+        assert!(en.contains("\"menu.file\""));
+        assert!(de.contains("\"menu.file\""));
+        assert!(embedded_locale("fr").is_none());
+    }
+
+    #[test]
+    fn embedded_locales_have_the_same_keys() {
+        let en: HashMap<String, String> =
+            serde_json::from_str(EMBEDDED_EN).expect("embedded en.json must be valid JSON");
+        let de: HashMap<String, String> =
+            serde_json::from_str(EMBEDDED_DE).expect("embedded de.json must be valid JSON");
+        assert!(!en.is_empty());
+        let en_keys: BTreeSet<&String> = en.keys().collect();
+        let de_keys: BTreeSet<&String> = de.keys().collect();
+        assert_eq!(en_keys, de_keys);
+        // Spot-check the keys that must never degrade to raw key names.
+        assert_eq!(en.get("menu.file").map(String::as_str), Some("<u>F</u>ile"));
+        assert_eq!(de.get("menu.file").map(String::as_str), Some("<u>D</u>atei"));
+    }
 }
