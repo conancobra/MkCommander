@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "MkCommander",
-  "version": "3.7.7",
+  "version": "3.7.8",
   "identifier": "com.mkcommander.app",
   "build": {
     "frontendDist": "../src"
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "MkCommander v3.7.7",
+        "title": "MkCommander v3.7.8",
         "width": 1280,
         "height": 780,
         "minWidth": 640,

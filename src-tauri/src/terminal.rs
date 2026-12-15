@@ -324,8 +324,7 @@ fn validate_git_args(args: &[String]) -> Result<(), String> {
             if ok { Ok(()) } else { Err(invalid()) }
         }
         "push" => {
-            let ok = !rest.is_empty()
-                && rest.len() <= 4
+            let ok = rest.len() <= 4
                 && rest.iter().all(|token| {
                     token == "--tags"
                         || token == "--delete"
@@ -711,6 +710,7 @@ mod tests {
         assert!(validate_git_args(&args(&["pull", "--all"])).is_ok());
         assert!(validate_git_args(&args(&["pull", "--all", "origin"])).is_ok());
         assert!(validate_git_args(&args(&["push", "origin", "--delete", "old"])).is_ok());
+        assert!(validate_git_args(&args(&["push"])).is_ok());
     }
 
     #[test]

@@ -2,13 +2,26 @@
 
 ## Versioning rule
 
-Plain SemVer `X.Y.Z` (currently 3.7.7): versions are only bumped and
+Plain SemVer `X.Y.Z` (currently 3.7.8): versions are only bumped and
 released on explicit instruction — then the **patch** component increments
 by 1 (3.7.0 → 3.7.1 → 3.7.2 …); stored and displayed forms are identical.
 (Earlier entries 3.00–3.07 used a two-digit display scheme.) On each bump update
 `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package.json`
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
+
+## 3.7.8
+
+- Git action dropdown labels switched from German to English (all 28
+  actions); templates, placeholders, order and behavior unchanged.
+- Fixed dropdown reselection after a run: state resets cleanly after
+  every execution (dropdown back to its placeholder, force-refill), so
+  selecting an action — including the same one again — reliably refills
+  the text field instead of staying frozen on a manual-edit state.
+- Unchanged template placeholders (`Link`, `Branchname`, `"Nachricht"`)
+  are highlighted in red via a transparent-input overlay with identical
+  font/padding/line-height metrics; replaced text returns to normal
+  color automatically.
 
 ## 3.7.7
 
