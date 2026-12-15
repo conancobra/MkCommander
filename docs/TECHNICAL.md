@@ -1,17 +1,17 @@
 # MkCommander – Technical documentation
 
-This document describes the implementation of MkCommander 3.7.6, the Rust +
+This document describes the implementation of MkCommander 3.7.7, the Rust +
 Tauri 2 rewrite of the JavaFX application CsCommander. It covers architecture,
 module responsibilities, data flow, security decisions, build and packaging,
 and known limitations.
 
 Last updated: 13 December 2026.
 
-Versioning: plain SemVer `X.Y.Z` (currently **3.7.6**); versions are only
+Versioning: plain SemVer `X.Y.Z` (currently **3.7.7**); versions are only
 bumped on explicit instruction — then the patch component increments
-by 1 (3.7.6 → 3.7.7 …), and the
+by 1 (3.7.7 → 3.7.8 …), and the
 displayed form equals the stored form. The window title
-bar shows program name plus stored form (`MkCommander v3.7.6`, from
+bar shows program name plus stored form (`MkCommander v3.7.7`, from
 `tauri.conf.json` and reinforced via `setTitle` in `main.js`).
 `node scripts/check-version.mjs` verifies that all version locations
 (Cargo, Tauri config/title, npm + lockfiles, About text, installer names
@@ -403,12 +403,33 @@ Groups:
   `git_exec`, `git_context`. `git_exec` runs an allowlisted composed Git
   command (single argv entries, no shell) in the target pane's directory via
   the shared process runner and streams progress on `mise-output` matched by
-  job id; `git_context` reports current branch/branches/tags/remotes for
-  the dynamic option dropdown. Link-less commands (fetch/pull/push/status/
-  branch/tag) run against the pane's repository: their URL field is
-  disabled in the UI and skipped by Tab order, and the options dropdown is
-  disabled when it only offers `(keine)`. The three-part Git bars live at the bottom of each pane
-  (`clone-bar` in `index.html`, composed in `panes.js`). One
+  job id; `git_context` reports current branch/branches/tags/remotes (no
+  longer needed by the bar, whose flag lists are now a fixed per-command
+  configuration). The three-part Git bars live at the bottom
+  of each pane (`clone-bar` in `index.html`, composed in `panes.js`) and
+  are fully data-driven (`GIT_COMMANDS` in `panes.js`, dropdown order =
+  workflow order clone → init → remote add → status → add → commit →
+  push → pull → fetch → branch → checkout → merge → log → diff → stash →
+  reset): per command/flag `allowedFlags`, `textMode`
+  (`argument_before_flag` / `argument_after_flag` / `no_argument`),
+  `textRequired`, `placeholder`, `quoteText` and `validate` decide
+  whether the middle field is enabled, cleared, required (execution
+  blocked + red highlight while missing) and where its text lands in the
+  composed argv. Execution runs only via the ▶ icon button (Enter in the
+  text field no longer runs) after a strict combination check (command
+  chosen, flag belongs to it, required text valid, no text where
+  `no_argument`); failures are reported in the status bar. A live
+  preview line shows the exact `git …` command with quoting. Info-only
+  commands (`status`, `log`, `diff`, `branch` without `-d/-D/-m`,
+  `stash list`) open a modal output dialog (`showGitOutputDialog`:
+  command + working directory in the title, scrollable monospace
+  stdout/stderr, Copy/Close, empty-output hint); mutating commands keep
+  status-bar reporting only. Commands
+  without tested flags (`clone`, `remote add`) declare `allowedFlags: []`
+  so the second dropdown stays disabled on `(none)`; on a command change
+  it is cleared immediately and never carries the previous flag over.
+  The backend `validate_git_args` mirrors the same allowlist as the
+  security boundary. One
   interactive PTY PowerShell session (`terminal.rs` via `portable-pty`,
   stored in `AppState`): keystrokes go raw to the PTY (exactly once per
   keystroke via xterm.js `onData`), raw output bytes stream base64-encoded
@@ -480,9 +501,9 @@ clone only needs `npm install`.
 
 - `src-tauri/target/release/mkcommander.exe` and the Tauri launcher
   `MkCommander.exe` app.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.6_x64-setup.exe`.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.6_x64_en-US.msi`.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.6.0_x64.msix` (and
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.7_x64-setup.exe`.
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.7_x64_en-US.msi`.
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.7.0_x64.msix` (and
   `.msixupload`) via `scripts/build-msix.ps1` — MSIX for the Microsoft
   Store with the Partner Center identity (`ConanCobra.MkCommander`,
   publisher `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`, package family

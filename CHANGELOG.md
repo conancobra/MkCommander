@@ -2,13 +2,34 @@
 
 ## Versioning rule
 
-Plain SemVer `X.Y.Z` (currently 3.7.6): versions are only bumped and
+Plain SemVer `X.Y.Z` (currently 3.7.7): versions are only bumped and
 released on explicit instruction — then the **patch** component increments
 by 1 (3.7.0 → 3.7.1 → 3.7.2 …); stored and displayed forms are identical.
 (Earlier entries 3.00–3.07 used a two-digit display scheme.) On each bump update
 `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package.json`
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
+
+## 3.7.7
+
+- Git bar rebuilt as a fixed 16-command workflow bar (clone, init,
+  remote add, status, add, commit, push, pull, fetch, branch, checkout,
+  merge, log, diff, stash, reset) with exactly three controls plus a
+  ▶ run button: command dropdown, middle text field, flags dropdown.
+  Data-driven per command/flag (allowedFlags, textMode argument_before_
+  flag/argument_after_flag/no_argument, textRequired, placeholder,
+  quoteText, validate) with strict pre-run validation and a live preview
+  of the composed command including quoting. Enter in the text field no
+  longer executes; only the ▶ button does.
+- Flag lists cleaned to the fixed specification: clone/init/remote add
+  offer no options, branch has no `-b`, checkout only `-b`, plus
+  `branch -v`, `status -b`, `commit -a`, `fetch --tags`, `log -p`,
+  `diff --name-only`, `stash apply`, `reset --`. All dropdown labels are
+  pure flags/keywords without placeholder text. The backend allowlist
+  mirrors the same combinations.
+- Info-only commands (status, log, diff, branch without -d/-D/-m,
+  stash list) open a modal output dialog with the full stdout/stderr,
+  copy button and close via Escape.
 
 ## 3.7.6
 

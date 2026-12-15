@@ -62,7 +62,7 @@ class MkCommander {
 
     async start() {
         // Window title bar shows the program name plus the current version.
-        appWindow.setTitle("MkCommander v3.7.6").catch(() => {});
+        appWindow.setTitle("MkCommander v3.7.7").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";

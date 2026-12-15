@@ -237,6 +237,20 @@ fn valid_token(token: &str) -> bool {
         && token.chars().all(|character| !character.is_whitespace() && !character.is_control())
 }
 
+/// Pathspec for `git add`: a single argv entry, may contain spaces but no
+/// control characters and must not look like a flag.
+fn valid_pathspec(token: &str) -> bool {
+    !token.is_empty()
+        && !token.starts_with('-')
+        && token.chars().all(|character| !character.is_control())
+}
+
+/// Commit message: non-blank text without control characters (spaces and
+/// quotes are fine - it travels as one argv entry, never through a shell).
+fn valid_message(token: &str) -> bool {
+    !token.trim().is_empty() && token.chars().all(|character| !character.is_control())
+}
+
 fn validate_git_args(args: &[String]) -> Result<(), String> {
     let invalid = || "Invalid Git command.".to_string();
     let Some(command) = args.first().map(|value| value.as_str()) else {
@@ -254,50 +268,127 @@ fn validate_git_args(args: &[String]) -> Result<(), String> {
         "remote" => {
             let ok = rest.len() == 3
                 && (rest[0] == "add" || rest[0] == "set-url")
-                && rest[1] == "origin"
+                && valid_token(&rest[1])
                 && validate_clone_url(&rest[2]).is_ok();
             if ok { Ok(()) } else { Err(invalid()) }
         }
-        "fetch" | "ls-remote" => {
+        "fetch" => {
+            let ok = rest.len() <= 2
+                && rest.iter().all(|token| token == "--prune" || token == "--all" || token == "--tags" || valid_token(token));
+            if ok { Ok(()) } else { Err(invalid()) }
+        }
+        "ls-remote" => {
             if rest.len() <= 1 && rest.iter().all(|token| valid_token(token)) {
                 Ok(())
             } else {
                 Err(invalid())
             }
         }
+        "add" => {
+            let ok = (rest.len() == 1
+                && (rest[0] == "-A" || rest[0] == "-p" || valid_pathspec(&rest[0])))
+                || (rest.len() == 2 && rest[0] == "-p" && valid_pathspec(&rest[1]));
+            if ok { Ok(()) } else { Err(invalid()) }
+        }
+        "commit" => {
+            let ok = (rest.len() == 2 && rest[0] == "-m" && valid_message(&rest[1]))
+                || (rest.len() == 3
+                    && rest[0] == "--allow-empty"
+                    && rest[1] == "-m"
+                    && valid_message(&rest[2]))
+                || rest.iter().eq(["--amend", "--no-edit"])
+                || rest.iter().eq(["--amend"])
+                || rest.iter().eq(["--no-edit"])
+                || (rest.len() == 3 && rest[0] == "-a" && rest[1] == "-m" && valid_message(&rest[2]))
+                || (rest.len() == 3 && rest[0] == "--amend" && rest[1] == "-m" && valid_message(&rest[2]));
+            if ok { Ok(()) } else { Err(invalid()) }
+        }
+        "checkout" => {
+            let ok = (rest.len() == 1 && valid_token(&rest[0]))
+                || (rest.len() == 2 && rest[0] == "-b" && valid_token(&rest[1]))
+                || (rest.len() == 2 && rest[0] == "--" && valid_pathspec(&rest[1]));
+            if ok { Ok(()) } else { Err(invalid()) }
+        }
+        "log" => {
+            let ok = rest.len() <= 2
+                && rest
+                    .iter()
+                    .all(|token| ["--oneline", "--graph", "-p", "-5", "-10", "-n", "5"].contains(&token.as_str()));
+            if ok { Ok(()) } else { Err(invalid()) }
+        }
         "pull" => {
-            if rest.len() <= 2 && rest.iter().all(|token| valid_token(token)) {
-                Ok(())
-            } else {
-                Err(invalid())
-            }
+            let ok = rest.len() <= 3
+                && rest
+                    .iter()
+                    .all(|token| token == "--rebase" || token == "--ff-only" || token == "--all" || valid_token(token));
+            if ok { Ok(()) } else { Err(invalid()) }
         }
         "push" => {
             let ok = !rest.is_empty()
                 && rest.len() <= 4
                 && rest.iter().all(|token| {
-                    token == "--tags" || token == "--delete" || token == "-u" || valid_token(token)
+                    token == "--tags"
+                        || token == "--delete"
+                        || token == "-u"
+                        || token == "--force-with-lease"
+                        || valid_token(token)
                 });
             if ok { Ok(()) } else { Err(invalid()) }
         }
         "status" => {
             let ok = rest.len() <= 2
-                && rest.iter().all(|token| token == "--short" || token == "--branch");
+                && rest.iter().all(|token| token == "-s" || token == "-b" || token == "--short" || token == "--branch");
             if ok { Ok(()) } else { Err(invalid()) }
         }
         "branch" => {
-            if rest.is_empty() || rest.iter().eq(["-a"]) {
-                Ok(())
-            } else {
-                Err(invalid())
-            }
+            let ok = rest.is_empty()
+                || (rest.len() == 1 && (valid_token(&rest[0]) || rest[0] == "-a" || rest[0] == "-v"))
+                || (rest.len() == 2
+                    && (rest[0] == "-d" || rest[0] == "-D" || rest[0] == "-m")
+                    && valid_token(&rest[1]));
+            if ok { Ok(()) } else { Err(invalid()) }
         }
         "tag" => {
-            if rest.is_empty() || rest.iter().eq(["--sort=-v:refname"]) {
-                Ok(())
-            } else {
-                Err(invalid())
-            }
+            let ok = (rest.len() == 1 && valid_token(&rest[0]))
+                || (rest.len() == 2 && rest[0] == "-d" && valid_token(&rest[1]))
+                || rest.iter().eq(["--sort=-v:refname"]);
+            if ok { Ok(()) } else { Err(invalid()) }
+        }
+        "init" => {
+            let ok = rest.is_empty()
+                || (rest.len() == 1 && valid_pathspec(&rest[0]))
+                || (rest.len() == 2 && rest[0] == "-b" && valid_token(&rest[1]));
+            if ok { Ok(()) } else { Err(invalid()) }
+        }
+        "merge" => {
+            let ok = rest.iter().eq(["--abort"])
+                || (rest.len() == 1 && valid_token(&rest[0]))
+                || (rest.len() == 2 && valid_token(&rest[0]) && rest[1] == "--no-ff");
+            if ok { Ok(()) } else { Err(invalid()) }
+        }
+        "diff" => {
+            let is_flag = |token: &str| token == "--staged" || token == "--stat" || token == "--name-only";
+            let ok = rest.is_empty()
+                || (rest.len() == 1 && (is_flag(&rest[0]) || valid_pathspec(&rest[0])))
+                || (rest.len() == 2 && is_flag(&rest[0]) && valid_pathspec(&rest[1]));
+            if ok { Ok(()) } else { Err(invalid()) }
+        }
+        "stash" => {
+            let ok = rest.is_empty()
+                || rest.iter().eq(["pop"])
+                || rest.iter().eq(["apply"])
+                || rest.iter().eq(["list"])
+                || rest.iter().eq(["push"])
+                || (rest.len() == 3 && rest[0] == "push" && rest[1] == "-m" && valid_message(&rest[2]));
+            if ok { Ok(()) } else { Err(invalid()) }
+        }
+        "reset" => {
+            let is_flag = |token: &str| token == "--soft" || token == "--mixed" || token == "--hard";
+            let ok = rest.is_empty()
+                || (rest.len() == 1 && (is_flag(&rest[0]) || rest[0] == "--" || valid_pathspec(&rest[0])))
+                || (rest.len() == 2 && is_flag(&rest[0]) && valid_pathspec(&rest[1]))
+                || (rest.len() == 2 && rest[0] == "--" && valid_pathspec(&rest[1]));
+            if ok { Ok(()) } else { Err(invalid()) }
         }
         _ => Err(invalid()),
     }
@@ -546,17 +637,103 @@ mod tests {
         assert!(validate_git_args(&args(&["status"])).is_ok());
         assert!(validate_git_args(&args(&["status", "--short"])).is_ok());
         assert!(validate_git_args(&args(&["branch", "-a"])).is_ok());
+        assert!(validate_git_args(&args(&["branch", "feature"])).is_ok());
+        assert!(validate_git_args(&args(&["branch", "-D", "old"])).is_ok());
+        assert!(validate_git_args(&args(&["branch", "-m", "newname"])).is_ok());
+        assert!(validate_git_args(&args(&["branch", "-d", "old"])).is_ok());
         assert!(validate_git_args(&args(&["tag", "--sort=-v:refname"])).is_ok());
+        assert!(validate_git_args(&args(&["tag", "v1.2.0"])).is_ok());
+        assert!(validate_git_args(&args(&["tag", "-d", "v1.0.0"])).is_ok());
+        assert!(validate_git_args(&args(&["add", "file.txt"])).is_ok());
+        assert!(validate_git_args(&args(&["add", "."])).is_ok());
+        assert!(validate_git_args(&args(&["add", "-A"])).is_ok());
+        assert!(validate_git_args(&args(&["commit", "-m", "fix a bug with spaces"])).is_ok());
+        assert!(validate_git_args(&args(&["commit", "--allow-empty", "-m", "empty ok"])).is_ok());
+        assert!(validate_git_args(&args(&["commit", "--amend", "--no-edit"])).is_ok());
+        assert!(validate_git_args(&args(&["checkout", "main"])).is_ok());
+        assert!(validate_git_args(&args(&["checkout", "-b", "feature/y"])).is_ok());
+        assert!(validate_git_args(&args(&["log", "--graph", "--oneline"])).is_ok());
+        assert!(validate_git_args(&args(&["log", "-10"])).is_ok());
+        assert!(validate_git_args(&args(&["pull", "--rebase"])).is_ok());
+        assert!(validate_git_args(&args(&["push", "origin", "--force-with-lease"])).is_ok());
+        assert!(validate_git_args(&args(&["fetch", "--prune"])).is_ok());
+        assert!(validate_git_args(&args(&["init"])).is_ok());
+        assert!(validate_git_args(&args(&["init", "-b", "main"])).is_ok());
+        assert!(validate_git_args(&args(&["merge", "feature/x"])).is_ok());
+        assert!(validate_git_args(&args(&["merge", "feature/x", "--no-ff"])).is_ok());
+        assert!(validate_git_args(&args(&["diff", "--staged"])).is_ok());
+        assert!(validate_git_args(&args(&["stash", "push", "-m", "wip stuff"])).is_ok());
+        assert!(validate_git_args(&args(&["stash", "pop"])).is_ok());
+        assert!(validate_git_args(&args(&["reset", "--hard", "HEAD~1"])).is_ok());
+        // Every remaining flag combination the Git bar can compose:
+        assert!(validate_git_args(&args(&["status", "--branch"])).is_ok());
+        assert!(validate_git_args(&args(&["init", "myproj"])).is_ok());
+        assert!(validate_git_args(&args(&["diff", "--stat"])).is_ok());
+        assert!(validate_git_args(&args(&["stash"])).is_ok());
+        assert!(validate_git_args(&args(&["stash", "list"])).is_ok());
+        assert!(validate_git_args(&args(&["stash", "push"])).is_ok());
+        assert!(validate_git_args(&args(&["reset"])).is_ok());
+        assert!(validate_git_args(&args(&["reset", "--soft", "HEAD~1"])).is_ok());
+        assert!(validate_git_args(&args(&["pull", "--ff-only"])).is_ok());
+        assert!(validate_git_args(&args(&["fetch", "origin"])).is_ok());
+        assert!(validate_git_args(&args(&["clone", "https://github.com/a/b.git"])).is_ok());
+        // Fixed Git-bar list (workflow order commands and their flags):
+        assert!(validate_git_args(&args(&["status", "-s"])).is_ok());
+        assert!(validate_git_args(&args(&["remote", "add", "upstream", "https://example.com/r.git"])).is_ok());
+        assert!(validate_git_args(&args(&["add", "-p"])).is_ok());
+        assert!(validate_git_args(&args(&["add", "-p", "file.txt"])).is_ok());
+        assert!(validate_git_args(&args(&["commit", "--amend"])).is_ok());
+        assert!(validate_git_args(&args(&["commit", "--amend", "-m", "new msg"])).is_ok());
+        assert!(validate_git_args(&args(&["commit", "--no-edit"])).is_ok());
+        assert!(validate_git_args(&args(&["checkout", "--", "file.txt"])).is_ok());
+        assert!(validate_git_args(&args(&["log", "-n", "5"])).is_ok());
+        assert!(validate_git_args(&args(&["pull", "--rebase", "origin", "main"])).is_ok());
+        assert!(validate_git_args(&args(&["fetch", "--all"])).is_ok());
+        assert!(validate_git_args(&args(&["fetch", "--prune", "origin"])).is_ok());
+        assert!(validate_git_args(&args(&["merge", "--abort"])).is_ok());
+        assert!(validate_git_args(&args(&["diff", "file.txt"])).is_ok());
+        assert!(validate_git_args(&args(&["diff", "--staged", "file.txt"])).is_ok());
+        assert!(validate_git_args(&args(&["reset", "--soft"])).is_ok());
+        assert!(validate_git_args(&args(&["reset", "--mixed", "HEAD~1"])).is_ok());
+        assert!(validate_git_args(&args(&["reset", "HEAD~1"])).is_ok());
+        // Additionally requested options:
+        assert!(validate_git_args(&args(&["branch", "-v"])).is_ok());
+        assert!(validate_git_args(&args(&["status", "-b"])).is_ok());
+        assert!(validate_git_args(&args(&["commit", "-a", "-m", "all changes"])).is_ok());
+        assert!(validate_git_args(&args(&["fetch", "--tags"])).is_ok());
+        assert!(validate_git_args(&args(&["fetch", "--tags", "origin"])).is_ok());
+        assert!(validate_git_args(&args(&["log", "-p"])).is_ok());
+        assert!(validate_git_args(&args(&["diff", "--name-only"])).is_ok());
+        assert!(validate_git_args(&args(&["diff", "--name-only", "file.txt"])).is_ok());
+        assert!(validate_git_args(&args(&["stash", "apply"])).is_ok());
+        assert!(validate_git_args(&args(&["reset", "--", "file.txt"])).is_ok());
+        assert!(validate_git_args(&args(&["reset", "--"])).is_ok());
+        assert!(validate_git_args(&args(&["pull", "--all"])).is_ok());
+        assert!(validate_git_args(&args(&["pull", "--all", "origin"])).is_ok());
+        assert!(validate_git_args(&args(&["push", "origin", "--delete", "old"])).is_ok());
     }
 
     #[test]
     fn rejects_unlisted_git_commands_and_flags() {
-        assert!(validate_git_args(&args(&["reset", "--hard"])).is_err());
         assert!(validate_git_args(&args(&["push", "--force", "origin", "main"])).is_err());
         assert!(validate_git_args(&args(&["clone", "-oProxyCommand=evil", "x"])).is_err());
         assert!(validate_git_args(&args(&["remote", "remove", "origin"])).is_err());
         assert!(validate_git_args(&args(&["status", "origin"])).is_err());
-        assert!(validate_git_args(&args(&["branch", "-d", "feature"])).is_err());
+        assert!(validate_git_args(&args(&["branch", "-x", "feature"])).is_err());
+        assert!(validate_git_args(&args(&["commit"])).is_err());
+        assert!(validate_git_args(&args(&["commit", "-m", ""])).is_err());
+        assert!(validate_git_args(&args(&["add"])).is_err());
+        assert!(validate_git_args(&args(&["add", "-rf"])).is_err());
+        assert!(validate_git_args(&args(&["checkout", "-b"])).is_err());
+        assert!(validate_git_args(&args(&["checkout", "-f", "main"])).is_err());
+        assert!(validate_git_args(&args(&["log", "--all"])).is_err());
+        assert!(validate_git_args(&args(&["tag"])).is_err());
+        assert!(validate_git_args(&args(&["init", "-b"])).is_err());
+        assert!(validate_git_args(&args(&["merge"])).is_err());
+        assert!(validate_git_args(&args(&["branch", "-b", "feature"])).is_err());
+        assert!(validate_git_args(&args(&["merge", "dev", "--squash"])).is_err());
+        assert!(validate_git_args(&args(&["diff", "--extcmd=evil"])).is_err());
+        assert!(validate_git_args(&args(&["stash", "drop"])).is_err());
         assert!(validate_git_args(&args(&[])).is_err());
     }
 }

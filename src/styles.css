@@ -1389,6 +1389,7 @@ dialog.mise-modal {
 /* ---------- Git clone bar (bottom of each pane) ---------- */
 .clone-bar {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
     padding: 3px;
     background: var(--frame-light);
@@ -1409,14 +1410,81 @@ dialog.mise-modal {
 }
 
 .clone-input {
-    flex: 1;
-    min-width: 60px;
+    flex: 1 1 120px;
+    min-width: 80px;
     font-size: 12px;
     user-select: text;
 }
 
+/* Play/run icon button at the right end of the Git bar. */
+.git-run-btn {
+    flex: 0 0 auto;
+    width: 28px;
+    padding: 2px 0;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.git-run-btn:disabled {
+    opacity: 0.45;
+}
+
 .clone-input:disabled {
     opacity: 0.45;
+}
+
+/* Missing/invalid required text in the Git bar. */
+.clone-input.invalid {
+    border-color: #ff9b95;
+    outline: 1px solid #ff9b95;
+    outline-offset: -1px;
+}
+
+/* Live preview of the composed git command (second row of the Git bar). */
+.git-preview {
+    flex: 1 1 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    color: var(--accent);
+    padding: 0 2px;
+}
+
+.git-preview.invalid {
+    color: #ff9b95;
+}
+
+/* Git output dialog (info commands): scrollable monospace result. */
+.git-output-cwd {
+    margin: 0 0 6px;
+    font-size: 11px;
+    color: var(--text-dim);
+    word-break: break-all;
+}
+
+.git-output {
+    margin: 0;
+    padding: 8px 10px;
+    max-height: 340px;
+    overflow: auto;
+    background: #161a1e;
+    border: 1px solid #111;
+    border-radius: 3px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    user-select: text;
+    outline: none;
+}
+
+.git-output:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
 }
 
 .git-option-select:disabled {

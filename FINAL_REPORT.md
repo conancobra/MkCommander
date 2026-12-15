@@ -1,4 +1,4 @@
-# MkCommander 3.7.6 – Final report
+# MkCommander 3.7.7 – Final report
 
 Status: complete. MkCommander is a native Rust + Tauri 2 rewrite of the JavaFX
 application CsCommander. The UI is plain HTML/CSS/ES modules in `src/`; all
@@ -11,11 +11,11 @@ Date: 13 December 2026
 `npm run build` produces:
 
 - `src-tauri/target/release/mkcommander.exe` – standalone executable.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.6_x64-setup.exe` –
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.7_x64-setup.exe` –
   NSIS installer.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.6_x64_en-US.msi` –
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.7_x64_en-US.msi` –
   MSI installer.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.6.0_x64.msix` (+
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.7.0_x64.msix` (+
   `.msixupload`) via `scripts/build-msix.ps1` – Microsoft Store package
   (identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`).
@@ -65,7 +65,7 @@ automatically before `dev`/`build`) and is not tracked by Git.
   context-aware options dropdown).
 - FTP connects into the currently active pane; the hidden-files toggle is
   synced across button and both panes and persisted across restarts.
-- See `CHANGELOG.md` for the version history (current: 3.7.6).
+- See `CHANGELOG.md` for the version history (current: 3.7.7).
 
 ## Recent fixes
 

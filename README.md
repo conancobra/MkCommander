@@ -139,16 +139,25 @@ connections; use IPv4 in that case.
   echo, prompt, Ctrl+C, arrow-key editing/history, Tab completion and
   interactive programs work like in a console; `cls`/`clear` empties the
   view including scrollback.
-- Each pane has a compact Git bar at its bottom: base command dropdown
-  (`git clone`, `git remote add/set-url origin`, `git fetch`, `git pull`,
-  `git push`, `git status`, `git branch`, `git tag`, `git ls-remote`), URL
-  field, and a matching options/target dropdown. The URL field is only
-  enabled for commands that need a link (clone, remote add/set-url,
-  ls-remote); link-less commands (fetch, pull, push, status, branch, tag)
-  grey it out, and the right dropdown is disabled when it only offers
-  `(keine)`. Enter runs the composed command in that pane's directory;
-  progress and errors appear in the status bar and the pane refreshes when
-  finished.
+- Each pane has a compact Git bar at its bottom with exactly three
+  controls plus a small ▶ run button at the right end: command dropdown
+  in workflow order (`clone`, `init`, `remote add origin`, `status`,
+  `add`, `commit`, `push`, `pull`, `fetch`, `branch`, `checkout`,
+  `merge`, `log`, `diff`, `stash`, `reset`), a middle text field, and a
+  matching options/flags dropdown that only appears after a command is
+  chosen. The middle field's role is data-driven per command/flag: text
+  before the flag (`merge <branch> --no-ff`), text as the flag's value
+  (`commit -m "<message>"`, `checkout -b <name>`), or disabled and cleared
+  when no text is needed (`status`, `commit --amend --no-edit`). Clicking
+  ▶ strictly checks the whole combination first (command chosen, flag
+  belongs to it, required text present/valid, no text where forbidden)
+  and otherwise shows why in the status bar; a live preview always shows
+  the exact composed `git …` command (with quoting). Info-only commands
+  (`status`, `log`, `diff`, `branch` without `-d/-D/-m`, `stash list`)
+  open a dialog with the full output (copyable, scrollable); changing
+  commands only report via the status bar. Progress and errors appear in
+  the status bar and the pane refreshes when finished. The backend
+  re-validates every argv against a strict allowlist.
 
 ### Miscellaneous
 
@@ -204,17 +213,17 @@ Release builds produce:
 
 - `MkCommander.exe` – standalone executable (WebView2 runtime required, which
   is present on current Windows 10/11 systems).
-- `MkCommander_3.7.6_x64-setup.exe` – NSIS installer.
-- `MkCommander_3.7.6_x64_en-US.msi` – MSI installer.
-- `MkCommander_3.7.6.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
+- `MkCommander_3.7.7_x64-setup.exe` – NSIS installer.
+- `MkCommander_3.7.7_x64_en-US.msi` – MSI installer.
+- `MkCommander_3.7.7.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
   Store format; identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`), created from the release EXE
   via `scripts/build-msix.ps1` (not part of `npm run build`).
 
-Current version: **3.7.6** (SemVer in Cargo/npm/Tauri, shown in the window
-title bar as `MkCommander v3.7.6`).
+Current version: **3.7.7** (SemVer in Cargo/npm/Tauri, shown in the window
+title bar as `MkCommander v3.7.7`).
 Versioning rule: versions are only bumped on explicit instruction — then
-the patch version increments by 1 (3.7.6 → 3.7.7 → …); see `CHANGELOG.md`.
+the patch version increments by 1 (3.7.7 → 3.7.8 → …); see `CHANGELOG.md`.
 
 Build outputs live under `src-tauri/target/release/` and
 `src-tauri/target/release/bundle/`.
