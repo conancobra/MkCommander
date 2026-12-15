@@ -1,6 +1,7 @@
 // MkCommander frontend application wiring.
 import { appWindow, convertFileSrc, invoke, listen } from "./api.js";
 import { openModal, promptText, showConfirm, showError, showListConfirm, showMessage, showOverwritePrompt, modal, isDialogOpen } from "./dialogs.js";
+import { t, initI18n, applyI18n, setLanguage, getAvailableLanguages, getLanguage } from "./i18n.js";
 import { initMenuBar } from "./menubar.js";
 import { openMiseDialog } from "./mise.js";
 import { Pane } from "./panes.js";
@@ -62,7 +63,7 @@ class MkCommander {
 
     async start() {
         // Window title bar shows the program name plus the current version.
-        appWindow.setTitle("MkCommander v3.7.8").catch(() => {});
+        appWindow.setTitle("MkCommander v3.7.9").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";
@@ -78,6 +79,10 @@ class MkCommander {
             invoke("list_drives"),
         ]);
         profileMark("settings+drives");
+        // Load the persisted UI language (fallback: English) before any
+        // pane/menu text is rendered; static markup follows via applyI18n.
+        await initI18n(this.settings.language || "en");
+        applyI18n(document);
         const directories = this.settings.directories || {};
         this.sortColumn = directories.sort_column || "name";
         this.sortAsc = (directories.sort_direction || "asc") !== "desc";
@@ -93,13 +98,14 @@ class MkCommander {
         await this.initializePanes();
         profileMark("panes initialized");
         this.wireUi();
+        this.wireLanguageSelect();
         this.wireKeyboard();
         await this.listenForProgress();
         this.updateSortIndicators();
         this.setActivePane(this.leftPane);
         this.updateRemoteUi();
         this.updateHiddenFilesUi();
-        this.setStatus("Ready");
+        this.setStatus(t("status.ready"));
         this.checkMiseAvailability();
         this.maybeShowIntro();
     }
@@ -175,7 +181,7 @@ class MkCommander {
     }
 
     showMiseDialog() {
-        openMiseDialog().catch((error) => this.reportError("mise", error));
+        openMiseDialog().catch((error) => this.reportError(t("mise.dialogTitle"), error));
     }
 
     async checkMiseAvailability() {
@@ -184,8 +190,8 @@ class MkCommander {
             this.miseStatus = status;
             if (!status?.installed) {
                 const element = document.querySelector("#statusbar .status-text");
-                if (element && element.textContent === "Ready") {
-                    this.setStatus("Ready — mise is not installed. Open Mise to install it.");
+                if (element && element.textContent === t("status.ready")) {
+                    this.setStatus(t("status.miseNotInstalled"));
                 }
             }
         } catch {
@@ -196,7 +202,7 @@ class MkCommander {
     refreshBoth() {
         this.leftPane?.refresh();
         this.rightPane?.refresh();
-        this.setStatus("Both panes refreshed.");
+        this.setStatus(t("status.panesRefreshed"));
     }
 
     swapPanes() {
@@ -209,7 +215,7 @@ class MkCommander {
         this.rightPane.side = side;
         this.setActivePane(this.leftPane);
         this.persistDirectories();
-        this.setStatus("Panes swapped.");
+        this.setStatus(t("status.panesSwapped"));
     }
 
     wireKeyboard() {
@@ -426,7 +432,7 @@ class MkCommander {
         await listen("search-progress", (event) => {
             const payload = event.payload || {};
             if (this.searchState && payload.searchId === this.searchState.id && this.searchProgressElement) {
-                this.searchProgressElement.textContent = `${payload.scanned} item(s) scanned, ${payload.found} match(es)${payload.finished ? " — finished" : " ..."}`;
+                this.searchProgressElement.textContent = t("status.searchProgress", { scanned: payload.scanned, found: payload.found, state: payload.finished ? t("status.searchFinishedSuffix") : t("status.searchInProgressSuffix") });
             }
         });
     }
@@ -442,7 +448,7 @@ class MkCommander {
         if (statusExtra) {
             const remote = this.remotePane();
             statusExtra.textContent = remote
-                ? `Ctrl+D disconnects — ${remote.displayPath()}`
+                ? t("status.ctrlDHint", { path: remote.displayPath() })
                 : pane.displayPath();
         }
     }
@@ -509,6 +515,58 @@ class MkCommander {
         showError(title, message);
     }
 
+    // Language selector in the status bar: built-in en/de plus every
+    // additional locales/*.json discovered by the backend. The choice is
+    // persisted in the settings and re-applies all static texts at once;
+    // dynamic pane texts re-render from the new language.
+    wireLanguageSelect() {
+        const select = document.getElementById("language-select");
+        if (!select) return;
+        const names = {
+            en: () => "English",
+            de: () => "Deutsch",
+        };
+        const labelFor = (name) => (names[name] ? names[name]() : name);
+        select.innerHTML = getAvailableLanguages()
+            .map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(labelFor(name))}</option>`)
+            .join("");
+        select.value = getLanguage();
+        this.refreshLanguageSelect = () => { select.value = getLanguage(); };
+        select.addEventListener("change", async () => {
+            await this.applyLanguage(select.value || "en");
+        });
+        // Returning from the external editor: reload the active language
+        // file so edits are visible immediately (silent, no status spam).
+        window.addEventListener("focus", () => {
+            if (getLanguage() !== "en") {
+                this.applyLanguage(getLanguage(), { silent: true }).catch(() => {});
+            }
+        });
+    }
+
+    // Switches the UI language, persists it, and re-renders all texts
+    // (static markup, menus incl. localized mnemonics, pane contents).
+    async applyLanguage(name, options = {}) {
+        const chosen = name || "en";
+        await setLanguage(chosen);
+        await invoke("language_save", { language: chosen }).catch(() => {});
+        if (this.settings) this.settings.language = chosen;
+        applyI18n(document);
+        this.refreshMenuBar?.();
+        this.refreshLanguageSelect?.();
+        for (const pane of [this.leftPane, this.rightPane]) {
+            pane?.render?.();
+            pane?.updateFooter?.();
+            pane?.updatePathBar?.();
+            pane?.updateGitPreview?.();
+        }
+        this.updateRemoteUi();
+        if (!options.silent) {
+            const label = chosen === "de" ? "Deutsch" : chosen === "en" ? "English" : chosen;
+            this.setStatus(t("status.languageChanged", { language: label }));
+        }
+    }
+
     updateRemoteUi() {
         const remote = this.remotePane();
         document.getElementById("btn-disconnect")?.classList.toggle("hidden", !remote);
@@ -516,7 +574,7 @@ class MkCommander {
         const statusExtra = document.querySelector("#statusbar .status-extra");
         if (statusExtra) {
             statusExtra.textContent = remote
-                ? `Ctrl+D disconnects — ${remote.displayPath()}`
+                ? t("status.ctrlDHint", { path: remote.displayPath() })
                 : (this.activePane?.displayPath?.() || "");
         }
         this.refreshMenuBar?.();
@@ -614,10 +672,10 @@ class MkCommander {
         this.automaticPreviewEnabled = !this.automaticPreviewEnabled;
         if (this.automaticPreviewEnabled) {
             this.onSelectionChanged(this.activePane, this.activePane.selectedEntry());
-            this.setStatus("Automatic preview enabled.");
+            this.setStatus(t("status.autoPreviewEnabled"));
         } else {
             this.otherPane(this.activePane).preview.close();
-            this.setStatus("Automatic preview disabled.");
+            this.setStatus(t("status.autoPreviewDisabled"));
         }
     }
 
@@ -626,15 +684,15 @@ class MkCommander {
         const other = this.otherPane(pane);
         const entry = pane.selectedEntry();
         if (!entry || entry.parent) {
-            this.setStatus("Select a file to preview.");
+            this.setStatus(t("status.selectFilePreview"));
             return;
         }
         if (entry.directory) {
-            this.setStatus("Folders cannot be previewed.");
+            this.setStatus(t("status.foldersNoPreview"));
             return;
         }
         if (pane.mode === "archive") {
-            this.setStatus("Archive items cannot be previewed directly. Copy them to a local panel first.");
+            this.setStatus(t("status.archiveNoPreview"));
             return;
         }
         if (pane.mode === "remote") {
@@ -642,71 +700,71 @@ class MkCommander {
             let localPath = this.remotePreviewCache.get(key);
             if (!localPath) {
                 try {
-                    this.setStatus(`Downloading ${entry.name} for preview ...`);
+                    this.setStatus(t("status.downloadingForPreview", { name: entry.name }));
                     localPath = await invoke("remote_temp_path", { remotePath: key });
                     await invoke("remote_download_file", { remotePath: key, localPath });
                     this.remotePreviewCache.set(key, localPath);
                 } catch (error) {
-                    this.reportError("Preview download failed", error);
+                    this.reportError(t("status.previewDownloadFailed"), error);
                     return;
                 }
             }
             if (other.preview.isShowing(key)) {
                 other.preview.close();
                 this.automaticPreviewEnabled = false;
-                this.setStatus("Preview closed. Automatic preview is off.");
+                this.setStatus(t("status.previewClosed"));
                 return;
             }
             this.automaticPreviewEnabled = true;
             other.preview.show({ key, path: localPath, name: entry.name, remote: true });
-            this.setStatus(`Preview: ${entry.name}`);
+            this.setStatus(t("status.previewName", { name: entry.name }));
             return;
         }
 
         if (other.preview.isShowing(entry.path)) {
             other.preview.close();
             this.automaticPreviewEnabled = false;
-            this.setStatus("Preview closed. Automatic preview is off.");
+            this.setStatus(t("status.previewClosed"));
             return;
         }
         this.automaticPreviewEnabled = true;
         other.preview.show({ key: entry.path, path: entry.path, name: entry.name });
-        this.setStatus(`Preview: ${entry.name}`);
+        this.setStatus(t("status.previewName", { name: entry.name }));
     }
 
     async editFocused() {
         const pane = this.activePane;
         const entry = pane.selectedEntry();
         if (!entry || entry.parent) {
-            this.setStatus("Select a file to edit.");
+            this.setStatus(t("status.selectFileEdit"));
             return;
         }
         if (entry.directory) {
-            this.setStatus("Folders cannot be edited.");
+            this.setStatus(t("status.foldersNoEdit"));
             return;
         }
         if (pane.mode === "archive") {
-            this.setStatus("Archive items are read-only. Copy the file out of the archive first.");
+            this.setStatus(t("status.archiveReadonlyCopyFirst"));
             return;
         }
         if (pane.mode === "local") {
             try {
                 await invoke("open_in_editor", { path: entry.path });
-                this.setStatus(`Editing: ${entry.name}`);
+                this.setStatus(t("status.editingName", { name: entry.name }));
             } catch (error) {
-                this.reportError("Editor could not be started", error);
+                this.reportError(t("status.editorStartFailed"), error);
             }
             return;
         }
         try {
-            this.setStatus(`Downloading ${entry.name} for editing ...`);
+            this.setStatus(t("status.downloadingForEdit", { name: entry.name }));
             const localPath = await invoke("remote_temp_path", { remotePath: entry.path });
             await invoke("remote_download_file", { remotePath: entry.path, localPath });
             await invoke("open_in_editor", { path: localPath });
             this.watchRemoteEdit(entry.path, localPath);
-            this.setStatus(`Editing ${entry.name}. Changes are uploaded automatically.`);
+            this.setStatus(t("status.editingRemoteAuto", { name: entry.name }));
         } catch (error) {
-            this.reportError("Remote file could not be opened for editing", error);
+            this.reportError(t("status.remoteEditFailed"), error);
         }
     }
 
@@ -731,12 +789,12 @@ class MkCommander {
                     watcher.uploadTimer = setTimeout(async () => {
                         try {
                             await invoke("remote_upload_file", { localPath, remotePath });
-                            this.setStatus(`Uploaded ${basename(remotePath)} back to the server.`);
+                            this.setStatus(t("status.uploadedBack", { name: basename(remotePath) }));
                             this.playSuccessSound();
                             const pane = this.remotePane();
                             if (pane) pane.refresh({ preserveKey: remotePath });
                         } catch (error) {
-                            this.setStatus(`Remote save failed: ${error}`, true);
+                            this.setStatus(t("status.remoteSaveFailed", { error }), true);
                         }
                     }, 900);
                 }
@@ -767,7 +825,7 @@ class MkCommander {
                 try {
                     await pane.openArchive(entry.path);
                 } catch (error) {
-                    this.reportError("Archive could not be opened", error);
+                    this.reportError(t("status.archiveOpenFailed"), error);
                 }
                 return;
             }
@@ -778,21 +836,21 @@ class MkCommander {
                 } else {
                     await invoke("open_default", { path: entry.path });
                 }
-                this.setStatus(`Opening: ${entry.name}`);
+                this.setStatus(t("status.openingName", { name: entry.name }));
             } catch (error) {
-                this.reportError("File could not be opened", error);
+                this.reportError(t("status.fileOpenFailed"), error);
             }
             return;
         }
         if (pane.mode === "remote") {
             try {
-                this.setStatus(`Downloading ${entry.name} ...`);
+                this.setStatus(t("status.downloadingName", { name: entry.name }));
                 const localPath = await invoke("remote_temp_path", { remotePath: entry.path });
                 await invoke("remote_download_file", { remotePath: entry.path, localPath });
                 await invoke("open_default", { path: localPath });
-                this.setStatus(`Opened ${entry.name} from the remote server.`);
+                this.setStatus(t("status.openedRemote", { name: entry.name }));
             } catch (error) {
-                this.reportError("Remote file could not be opened", error);
+                this.reportError(t("status.remoteOpenFailed"), error);
             }
             return;
         }
@@ -805,10 +863,10 @@ class MkCommander {
                     });
                     await pane.openArchive(temporary);
                 } catch (error) {
-                    this.reportError("Nested archive could not be opened", error);
+                    this.reportError(t("status.nestedArchiveFailed"), error);
                 }
             } else {
-                this.setStatus("Archive items are read-only. Use Copy or Extract to get the file.");
+                this.setStatus(t("status.archiveReadonlyCopyExtract"));
             }
         }
     }
@@ -824,7 +882,7 @@ class MkCommander {
                 <div class="progress-track"><div class="progress-fill"></div></div>
                 <div class="progress-label"></div>
             </div>
-            <div class="dialog-buttons"><button type="button" class="secondary" id="progress-background" data-mnemonic="b"><u>B</u>ackground</button><button type="button" class="secondary" id="progress-close" data-mnemonic="c"><u>C</u>lose</button></div>`;
+            <div class="dialog-buttons"><button type="button" class="secondary" id="progress-background" data-mnemonic="b">${t("progress.backgroundButton")}</button><button type="button" class="secondary" id="progress-close" data-mnemonic="c">${t("progress.closeButton")}</button></div>`;
         modal.showModal();
         this.backgroundTransfer = null;
         this.refreshMenuBar?.();
@@ -855,7 +913,7 @@ class MkCommander {
         const label = totalBytes > 0
             ? `${formatSize(doneBytes)} / ${formatSize(totalBytes)}`
             : finished
-              ? "Finished"
+              ? t("status.finished")
               : "";
         if (this.progress.label) this.progress.label.textContent = label;
 
@@ -868,7 +926,7 @@ class MkCommander {
                 this.refreshMenuBar?.();
             } else if (Math.round(percent) !== this._lastBackgroundPercent) {
                 this._lastBackgroundPercent = Math.round(percent);
-                this.setStatus(`Background ${this.progress.title}: ${label || `${Math.round(percent)}%`}`);
+                this.setStatus(t("status.backgroundTransfer", { title: this.progress.title, label: label || `${Math.round(percent)}%` }));
             }
         }
     }
@@ -879,7 +937,7 @@ class MkCommander {
     backgroundProgress() {
         if (!this.progress) return;
         this.backgroundTransfer = {
-            title: this.progress.title || "Transfer",
+            title: this.progress.title || t("status.transferFallback"),
             current: this.progress.message?.textContent || "",
             label: this.progress.label?.textContent || "",
             percent: Number.parseFloat(this.progress.fill?.style.width || "0") || 0,
@@ -889,14 +947,14 @@ class MkCommander {
             this.progress.dialog.close();
         }
         this.refreshMenuBar?.();
-        this.setStatus(`Background ${this.backgroundTransfer.title}: running in the background.`);
+        this.setStatus(t("status.backgroundRunning", { title: this.backgroundTransfer.title }));
         this.activePane?.body?.focus?.({ preventScroll: true });
     }
 
     reopenProgress() {
         if (!this.backgroundTransfer || !this.progress) return;
         const bg = this.backgroundTransfer;
-        this.showProgress(bg.title, bg.current || "Preparing transfer ...");
+        this.showProgress(bg.title, bg.current || t("status.preparingTransfer"));
         if (this.progress.fill) this.progress.fill.style.width = `${bg.percent}%`;
         if (this.progress.label) this.progress.label.textContent = bg.label;
         if (this.progress.message && bg.current) this.progress.message.textContent = bg.current;
@@ -952,25 +1010,25 @@ class MkCommander {
         const target = this.otherPane(source);
         const entries = source.selectedEntries();
         if (!entries.length) {
-            this.setStatus("Select one or more items first.");
+            this.setStatus(t("copy.selectItemsFirst"));
             return;
         }
         if (target.mode === "archive") {
-            this.setStatus("Archive panels are read-only. Choose a local or remote target panel.");
+            this.setStatus(t("copy.archivePanelsReadonly"));
             return;
         }
         if (source.mode === "archive" && target.mode !== "local") {
-            this.setStatus("Archive items can only be extracted to a local panel.");
+            this.setStatus(t("copy.archiveOnlyLocal"));
             return;
         }
         if (source.mode === "remote" && target.mode === "remote") {
-            this.setStatus("Remote-to-remote transfer is not supported. Use a local panel as the destination.");
+            this.setStatus(t("copy.remoteToRemoteUnsupported"));
             return;
         }
         if (source.mode === "local" && target.mode === "local" && source.localPath === target.localPath) {
             const same = entries.some((entry) => joinLocal(target.localPath, entry.name) === entry.path);
             if (same) {
-                this.setStatus("Source and destination are identical.");
+                this.setStatus(t("copy.sourceDestIdentical"));
                 return;
             }
         }
@@ -978,19 +1036,19 @@ class MkCommander {
         try {
             if (source.mode === "archive") {
                 const confirmed = await showListConfirm(
-                    move ? "Move archive items" : "Copy archive items",
-                    `${entries.length} item(s) will be extracted to ${target.localPath}. Continue?`,
+                    move ? t("copy.archiveMoveTitle") : t("copy.archiveCopyTitle"),
+                    t("copy.extractConfirm", { count: entries.length, destination: target.localPath }),
                     entries.map((entry) => entry.name),
-                    { okLabel: move ? "Move" : "Copy" },
+                    { okLabel: move ? t("copy.move") : t("copy.copy") },
                 );
                 if (!confirmed) return;
-                await this.extractArchiveEntries(source, target.localPath, entries, move ? "Moving" : "Copying");
+                await this.extractArchiveEntries(source, target.localPath, entries, move ? t("copy.moving") : t("copy.copying"));
             } else if (target.mode === "remote") {
                 const confirmed = await showListConfirm(
-                    move ? "Move to remote" : "Upload",
-                    `${entries.length} item(s) will be ${move ? "moved" : "uploaded"} to ${target.displayPath()}.${move ? " The local originals are deleted after a successful upload." : ""} Continue?`,
+                    move ? t("copy.moveToRemoteTitle") : t("copy.uploadTitle"),
+                    t("copy.uploadConfirm", { count: entries.length, verb: move ? t("copy.movedVerb") : t("copy.uploadedVerb"), destination: target.displayPath(), note: move ? t("copy.uploadNote") : "" }),
                     entries.map((entry) => entry.name),
-                    { okLabel: move ? "Move" : "Upload" },
+                    { okLabel: move ? t("copy.move") : t("copy.uploadTitle") },
                 );
                 if (!confirmed) return;
                 const conflicts = [];
@@ -1012,7 +1070,7 @@ class MkCommander {
                     if (!decision) return;
                     skipPaths = decision.skipPaths;
                 }
-                this.showProgress(move ? "Moving to remote" : "Uploading", "Preparing upload ...");
+                this.showProgress(move ? t("copy.movingToRemote") : t("copy.uploading"), t("copy.preparingUpload"));
                 const result = await invoke("remote_upload", {
                     localPaths: entries.map((entry) => entry.path),
                     remoteDir: target.remoteDir,
@@ -1024,17 +1082,17 @@ class MkCommander {
                     await invoke("delete_permanent", { paths: succeeded.map((entry) => entry.path) });
                 }
                 if (result.errors?.length) {
-                    await showError("Some items could not be uploaded", result.errors.join("\n"));
+                    await showError(t("copy.uploadErrorsTitle"), result.errors.join("\n"));
                 } else {
                     source.clearMarks({ silent: true });
                 }
-                this.setStatus(`${result.completed} item(s) uploaded${result.skipped ? `, ${result.skipped} skipped` : ""}.`);
+                this.setStatus(t("copy.uploadedCount", { count: result.completed, skipped: result.skipped ? t("copy.skippedSuffix", { count: result.skipped }) : "" }));
             } else if (source.mode === "remote") {
                 const confirmed = await showListConfirm(
-                    move ? "Move from remote" : "Download",
-                    `${entries.length} item(s) will be ${move ? "moved" : "downloaded"} to ${target.localPath}.${move ? " The remote originals are deleted after a successful download." : ""} Continue?`,
+                    move ? t("copy.moveFromRemoteTitle") : t("copy.downloadTitle"),
+                    t("copy.downloadConfirm", { count: entries.length, verb: move ? t("copy.movedVerb") : t("copy.downloadedVerb"), destination: target.localPath, note: move ? t("copy.downloadNote") : "" }),
                     entries.map((entry) => entry.name),
-                    { okLabel: move ? "Move" : "Download", danger: move },
+                    { okLabel: move ? t("copy.move") : t("copy.downloadTitle"), danger: move },
                 );
                 if (!confirmed) return;
                 const conflicts = [];
@@ -1050,7 +1108,7 @@ class MkCommander {
                     if (!decision) return;
                     skipPaths = decision.skipPaths;
                 }
-                this.showProgress(move ? "Moving from remote" : "Downloading", "Preparing download ...");
+                this.showProgress(move ? t("copy.movingFromRemote") : t("copy.downloading"), t("copy.preparingDownload"));
                 const result = await invoke("remote_download", {
                     remotePaths: entries.map((entry) => entry.path),
                     targetDir: target.localPath,
@@ -1062,17 +1120,17 @@ class MkCommander {
                     await invoke("remote_delete", { paths: succeeded.map((entry) => entry.path) });
                 }
                 if (result.errors?.length) {
-                    await showError("Some items could not be downloaded", result.errors.join("\n"));
+                    await showError(t("copy.downloadErrorsTitle"), result.errors.join("\n"));
                 } else {
                     source.clearMarks({ silent: true });
                 }
-                this.setStatus(`${result.completed} item(s) downloaded${result.skipped ? `, ${result.skipped} skipped` : ""}.`);
+                this.setStatus(t("copy.downloadedCount", { count: result.completed, skipped: result.skipped ? t("copy.skippedSuffix", { count: result.skipped }) : "" }));
             } else {
                 const confirmed = await showListConfirm(
-                    move ? "Move" : "Copy",
-                    `${entries.length} item(s) will be ${move ? "moved" : "copied"} to ${target.localPath}. Continue?`,
+                    move ? t("copy.move") : t("copy.copy"),
+                    t("copy.localConfirm", { count: entries.length, verb: move ? t("copy.movedVerb") : t("copy.copiedVerb"), destination: target.localPath }),
                     entries.map((entry) => entry.name),
-                    { okLabel: move ? "Move" : "Copy" },
+                    { okLabel: move ? t("copy.move") : t("copy.copy") },
                 );
                 if (!confirmed) return;
                 const conflictSources = await invoke("transfer_conflicts", {
@@ -1104,11 +1162,11 @@ class MkCommander {
                 });
                 this.closeProgress();
                 if (result.errors?.length) {
-                    await showError("Some items could not be transferred", result.errors.join("\n"));
+                    await showError(t("copy.transferErrorsTitle"), result.errors.join("\n"));
                 } else {
                     source.clearMarks({ silent: true });
                 }
-                this.setStatus(`${result.completed} item(s) ${move ? "moved" : "copied"}${result.skipped ? `, ${result.skipped} skipped` : ""}.`);
+                this.setStatus(move ? t("copy.movedCount", { count: result.completed, skipped: result.skipped ? t("copy.skippedSuffix", { count: result.skipped }) : "" }) : t("copy.copiedCount", { count: result.completed, skipped: result.skipped ? t("copy.skippedSuffix", { count: result.skipped }) : "" }));
             }
             this.playSuccessSound();
             await target.refresh();
@@ -1116,7 +1174,7 @@ class MkCommander {
             this.updateRemoteUi();
         } catch (error) {
             this.closeProgress();
-            this.reportError(move ? "Move failed" : "Copy failed", error);
+            this.reportError(move ? t("copy.moveFailed") : t("copy.copyFailed"), error);
         }
     }
 
@@ -1135,7 +1193,7 @@ class MkCommander {
             const skipped = new Set(decision.skipPaths);
             activeEntries = extractable.filter((entry) => !skipped.has(entry.path));
             if (!activeEntries.length) {
-                this.setStatus("Nothing extracted — all conflicting items were skipped.");
+                this.setStatus(t("copy.nothingExtractedSkipped"));
                 return;
             }
         }
@@ -1149,21 +1207,21 @@ class MkCommander {
         try {
             const count = await invoke("archive_extract_entries", payload);
             this.closeProgress();
-            this.setStatus(`${count} archive item(s) extracted to ${destination}.`);
+            this.setStatus(t("copy.extractedCount", { count, destination }));
         } catch (error) {
             this.closeProgress();
             if (String(error).includes("already exists")) {
                 const confirmed = await showConfirm(
-                    "Overwrite existing items",
-                    "Some items already exist at the destination. Overwrite them?",
-                    { danger: true, okLabel: "Overwrite" },
+                    t("copy.overwriteTitle"),
+                    t("copy.overwriteSomeExist"),
+                    { danger: true, okLabel: t("copy.overwrite") },
                 );
                 if (!confirmed) return;
                 this.showProgress(`${verb} archive items`, "Extracting ...");
                 try {
                     const count = await invoke("archive_extract_entries", { ...payload, replace: true });
                     this.closeProgress();
-                    this.setStatus(`${count} archive item(s) extracted to ${destination}.`);
+                    this.setStatus(t("copy.extractedCount", { count, destination }));
                 } catch (retryError) {
                     this.closeProgress();
                     throw retryError;
@@ -1181,54 +1239,54 @@ class MkCommander {
         const pane = this.activePane;
         const entries = pane.selectedEntries();
         if (!entries.length) {
-            this.setStatus("Select one or more items to delete.");
+            this.setStatus(t("delete.selectItems"));
             return;
         }
         if (pane.mode === "archive") {
-            this.setStatus("Archive items are read-only.");
+            this.setStatus(t("delete.archiveReadonly"));
             return;
         }
         try {
             if (pane.mode === "remote") {
                 const confirmed = await showListConfirm(
-                    "Delete remote items",
-                    `${entries.length} remote item(s) will be deleted permanently. This cannot be undone. Continue?`,
+                    t("delete.remoteTitle"),
+                    t("delete.remoteMessage", { count: entries.length }),
                     entries.map((entry) => entry.name),
-                    { danger: true, okLabel: "Delete permanently" },
+                    { danger: true, okLabel: t("delete.permanently") },
                 );
                 if (!confirmed) return;
-                this.showProgress("Deleting remote items", "Deleting ...");
+                this.showProgress(t("delete.deletingRemote"), t("delete.deleting"));
                 const count = await invoke("remote_delete", { paths: entries.map((entry) => entry.path) });
                 this.closeProgress();
                 pane.clearMarks({ silent: true });
-                this.setStatus(`${count} remote item(s) deleted.`);
+                this.setStatus(t("delete.remoteDeletedCount", { count }));
             } else {
                 const confirmed = await showListConfirm(
-                    "Delete items",
-                    `${entries.length} item(s) will be moved to the Windows Recycle Bin. Continue?`,
+                    t("delete.itemsTitle"),
+                    t("delete.recycleMessage", { count: entries.length }),
                     entries.map((entry) => entry.name),
                     { okLabel: "Delete" },
                 );
                 if (!confirmed) return;
                 const count = await invoke("delete_to_trash", { paths: entries.map((entry) => entry.path) });
                 pane.clearMarks({ silent: true });
-                this.setStatus(`${count} item(s) moved to the Recycle Bin.`);
+                this.setStatus(t("delete.recycleCount", { count }));
             }
             this.playSuccessSound();
             await pane.refresh();
         } catch (error) {
             this.closeProgress();
-            this.reportError("Delete failed", error);
+            this.reportError(t("delete.failed"), error);
         }
     }
 
     async createFolder() {
         const pane = this.activePane;
         if (pane.mode === "archive") {
-            this.setStatus("Archive panels are read-only.");
+            this.setStatus(t("folder.archiveReadonly"));
             return;
         }
-        const name = await promptText("New folder", "Folder name:", "New folder");
+        const name = await promptText(t("folder.newTitle"), t("folder.nameLabel"), t("folder.newTitle"));
         if (name === null) return;
         const trimmed = name.trim();
         if (!trimmed) return;
@@ -1240,9 +1298,9 @@ class MkCommander {
             }
             this.playSuccessSound();
             await pane.refresh({ focusName: trimmed });
-            this.setStatus(`Folder "${trimmed}" created.`);
+            this.setStatus(t("folder.created", { name: trimmed }));
         } catch (error) {
-            this.reportError("Folder could not be created", error);
+            this.reportError(t("folder.createFailed"), error);
         }
     }
 
@@ -1250,14 +1308,14 @@ class MkCommander {
         const pane = this.activePane;
         const entry = pane.selectedEntry();
         if (!entry || entry.parent) {
-            this.setStatus("Select an item to rename.");
+            this.setStatus(t("rename.selectItem"));
             return;
         }
         if (pane.mode === "archive") {
-            this.setStatus("Archive items are read-only.");
+            this.setStatus(t("delete.archiveReadonly"));
             return;
         }
-        const name = await promptText("Rename item", "New name:", entry.name);
+        const name = await promptText(t("rename.title"), t("rename.newNameLabel"), entry.name);
         if (name === null) return;
         const trimmed = name.trim();
         if (!trimmed || trimmed === entry.name) return;
@@ -1269,9 +1327,9 @@ class MkCommander {
             }
             this.playSuccessSound();
             await pane.refresh({ focusName: trimmed });
-            this.setStatus(`Renamed to "${trimmed}".`);
+            this.setStatus(t("rename.done", { name: trimmed }));
         } catch (error) {
-            this.reportError("Rename failed", error);
+            this.reportError(t("rename.failed"), error);
         }
     }
 
@@ -1279,7 +1337,7 @@ class MkCommander {
         const pane = this.activePane;
         const entry = pane.selectedEntry();
         if (!entry || entry.parent) {
-            this.setStatus("Select an item to show its properties.");
+            this.setStatus(t("properties.selectItem"));
             return;
         }
         try {
@@ -1287,63 +1345,63 @@ class MkCommander {
             if (pane.mode === "local") {
                 const info = await invoke("properties", { path: entry.path });
                 rows = [
-                    ["Name", info.name],
-                    ["Path", info.path],
-                    ["Type", info.directory ? "Folder" : "File"],
-                    ["Size", info.directory ? `${formatSize(info.size)} (contents)` : `${formatSize(info.size)} (${info.size.toLocaleString()} bytes)`],
-                    ["Modified", info.modified],
-                    ["Attributes", [info.readonly ? "Read-only" : "", info.hidden ? "Hidden" : ""].filter(Boolean).join(", ") || "—"],
+                    [t("properties.name"), info.name],
+                    [t("properties.path"), info.path],
+                    [t("properties.type"), info.directory ? t("properties.folder") : t("properties.file")],
+                    [t("properties.size"), info.directory ? t("properties.contents", { formatted: formatSize(info.size) }) : t("properties.sizeBytes", { formatted: formatSize(info.size), bytes: info.size.toLocaleString() })],
+                    [t("properties.modified"), info.modified],
+                    [t("properties.attributes"), [info.readonly ? t("properties.readonly") : "", info.hidden ? t("properties.hiddenWord") : ""].filter(Boolean).join(", ") || "—"],
                 ];
             } else {
                 rows = [
-                    ["Name", entry.name],
-                    ["Path", entry.path],
-                    ["Type", entry.directory ? "Folder" : "File"],
-                    ["Size", entry.directory ? "—" : `${formatSize(entry.size)} (${Number(entry.size || 0).toLocaleString()} bytes)`],
-                    ["Modified", entry.modified || "—"],
-                    ["Source", pane.mode === "remote" ? "Remote" : `Archive: ${pane.archive?.root}`],
+                    [t("properties.name"), entry.name],
+                    [t("properties.path"), entry.path],
+                    [t("properties.type"), entry.directory ? t("properties.folder") : t("properties.file")],
+                    [t("properties.size"), entry.directory ? "—" : t("properties.sizeBytes", { formatted: formatSize(entry.size), bytes: Number(entry.size || 0).toLocaleString() })],
+                    [t("properties.modified"), entry.modified || "—"],
+                    [t("properties.source"), pane.mode === "remote" ? t("properties.remote") : t("properties.archive", { path: pane.archive?.root })],
                 ];
             }
             const body = `<table class="grid-table">${rows
                 .map(([label, value]) => `<tr><th style="width:110px">${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`)
                 .join("")}</table>`;
             await openModal({
-                title: "Properties",
+                title: t("properties.title"),
                 body,
-                buttons: [{ label: "Close", value: true, primary: true }],
+                buttons: [{ label: t("common.close"), value: true, primary: true }],
                 width: "560px",
             });
         } catch (error) {
-            this.reportError("Properties could not be read", error);
+            this.reportError(t("properties.readFailed"), error);
         }
     }
 
     async showFindDialog() {
         const pane = this.activePane;
         if (pane.mode !== "local") {
-            this.setStatus("Find files is available in local panels only.");
+            this.setStatus(t("find.onlyLocal"));
             return;
         }
         const body = `
-            <label>Search in</label>
+            <label>${t("find.searchIn")}</label>
             <input type="text" id="find-root" value="${escapeHtml(pane.localPath)}" />
-            <label>Name mask (* and ? supported)</label>
+            <label>${t("find.nameMask")}</label>
             <input type="text" id="find-mask" value="*" />
-            <label>Contains text (optional)</label>
+            <label>${t("find.containsText")}</label>
             <input type="text" id="find-text" />
-            <div class="checkbox-row"><input type="checkbox" id="find-recursive" checked /><label for="find-recursive">Include subdirectories</label></div>
-            <div class="checkbox-row"><input type="checkbox" id="find-dirs" /><label for="find-dirs">Include folders</label></div>
+            <div class="checkbox-row"><input type="checkbox" id="find-recursive" checked /><label for="find-recursive">${t("find.includeSubdirs")}</label></div>
+            <div class="checkbox-row"><input type="checkbox" id="find-dirs" /><label for="find-dirs">${t("find.includeFolders")}</label></div>
             <div class="progress-label" id="find-progress"></div>
-            <table class="grid-table" id="find-results"><thead><tr><th>Name</th><th>Folder</th><th class="numeric">Size</th></tr></thead><tbody></tbody></table>`;
+            <table class="grid-table" id="find-results"><thead><tr><th>${t("find.colName")}</th><th>${t("find.colFolder")}</th><th class="numeric">${t("find.colSize")}</th></tr></thead><tbody></tbody></table>`;
         this.searchProgressElement = null;
         await openModal({
-            title: "Find files",
+            title: t("find.title"),
             body,
             width: "760px",
             buttons: [
-                { label: "Find", value: "find", primary: true, keepOpen: true },
-                { label: "Stop", value: "stop", secondary: true, keepOpen: true },
-                { label: "Close", value: "close", cancel: true },
+                { label: t("find.findButton"), value: "find", primary: true, keepOpen: true },
+                { label: t("find.stopButton"), value: "stop", secondary: true, keepOpen: true },
+                { label: t("common.close"), value: "close", cancel: true },
             ],
             onMount: (dialog, close) => {
                 this.searchProgressElement = dialog.querySelector("#find-progress");
@@ -1357,12 +1415,12 @@ class MkCommander {
                     const recursive = dialog.querySelector("#find-recursive").checked;
                     const includeDirectories = dialog.querySelector("#find-dirs").checked;
                     if (!root) {
-                        dialog.querySelector("#find-progress").textContent = "Choose a search folder.";
+                        dialog.querySelector("#find-progress").textContent = t("find.chooseFolder");
                         return;
                     }
                     searchId = `search-${currentTimestamp()}-${Math.random().toString(36).slice(2)}`;
                     this.searchState = { id: searchId };
-                    dialog.querySelector("#find-progress").textContent = "Searching ...";
+                    dialog.querySelector("#find-progress").textContent = t("find.searching");
                     resultsBody.innerHTML = "";
                     try {
                         const results = await invoke("search", {
@@ -1375,7 +1433,7 @@ class MkCommander {
                         });
                         lastResults = results;
                         if (!results.length) {
-                            resultsBody.innerHTML = '<tr><td colspan="3">No matches.</td></tr>';
+                            resultsBody.innerHTML = `<tr><td colspan="3">${t("find.noMatches")}</td></tr>`;
                         } else {
                             resultsBody.innerHTML = results
                                 .slice(0, 2000)
@@ -1387,9 +1445,9 @@ class MkCommander {
                                     </tr>`)
                                 .join("");
                         }
-                        dialog.querySelector("#find-progress").textContent = `${results.length} match(es)${results.length > 2000 ? " (showing first 2000)" : ""}.`;
+                        dialog.querySelector("#find-progress").textContent = t("find.matchCount", { count: results.length, suffix: results.length > 2000 ? t("find.showingFirst") : "" });
                     } catch (error) {
-                        dialog.querySelector("#find-progress").textContent = `Search failed: ${error}`;
+                        dialog.querySelector("#find-progress").textContent = t("find.failed", { error });
                     } finally {
                         this.searchState = null;
                     }
@@ -1398,7 +1456,7 @@ class MkCommander {
                 dialog.querySelector('[data-value="stop"]').addEventListener("click", () => {
                     if (this.searchState) {
                         invoke("search_cancel", { searchId: this.searchState.id }).catch(() => {});
-                        dialog.querySelector("#find-progress").textContent = "Stopping ...";
+                        dialog.querySelector("#find-progress").textContent = t("find.stopping");
                     }
                 });
                 const goTo = (row) => {
@@ -1433,33 +1491,33 @@ class MkCommander {
     async showMultiRename() {
         const pane = this.activePane;
         if (pane.mode !== "local") {
-            this.setStatus("Multi-rename is available for local files only.");
+            this.setStatus(t("multirename.onlyLocal"));
             return;
         }
         const sources = pane.selectedPaths();
         if (!sources.length) {
-            this.setStatus("Select one or more items to rename.");
+            this.setStatus(t("multirename.selectItems"));
             return;
         }
         const body = `
-            <p class="hint">Tokens: [N] name, [E] extension, [C] counter, [C:3] padded counter. ${sources.length} item(s) selected.</p>
-            <label>Rename mask</label>
+            <p class="hint">${t("multirename.hint", { count: sources.length })}</p>
+            <label>${t("multirename.maskLabel")}</label>
             <input type="text" id="mr-mask" value="[N].[E]" />
             <div class="row">
-                <div><label>Search</label><input type="text" id="mr-search" /></div>
-                <div><label>Replace with</label><input type="text" id="mr-replace" /></div>
-                <div class="fixed"><label>Counter start</label><input type="number" id="mr-counter" value="1" style="width:90px" /></div>
+                <div><label>${t("multirename.searchLabel")}</label><input type="text" id="mr-search" /></div>
+                <div><label>${t("multirename.replaceWithLabel")}</label><input type="text" id="mr-replace" /></div>
+                <div class="fixed"><label>${t("multirename.counterStartLabel")}</label><input type="number" id="mr-counter" value="1" style="width:90px" /></div>
             </div>
-            <label>Preview</label>
-            <table class="grid-table" id="mr-preview"><thead><tr><th>Old name</th><th>New name</th></tr></thead><tbody></tbody></table>
+            <label>${t("multirename.previewLabel")}</label>
+            <table class="grid-table" id="mr-preview"><thead><tr><th>${t("multirename.oldName")}</th><th>${t("multirename.newName")}</th></tr></thead><tbody></tbody></table>
             <div class="progress-label" id="mr-error"></div>`;
         await openModal({
-            title: "Multi-rename",
+            title: t("multirename.title"),
             body,
             width: "720px",
             buttons: [
-                { label: "Rename", value: "apply", primary: true, keepOpen: true },
-                { label: "Cancel", value: "cancel", cancel: true },
+                { label: t("multirename.renameButton"), value: "apply", primary: true, keepOpen: true },
+                { label: t("common.cancel"), value: "cancel", cancel: true },
             ],
             onMount: (dialog, close) => {
                 const mask = dialog.querySelector("#mr-mask");
@@ -1501,13 +1559,13 @@ class MkCommander {
                 update();
                 dialog.querySelector('[data-value="apply"]').addEventListener("click", async () => {
                     if (!latest.length) {
-                        errorLabel.textContent = "Nothing to rename.";
+                        errorLabel.textContent = t("multirename.nothingToRename");
                         return;
                     }
                     try {
                         const count = await invoke("multirename_apply", { sources, renames: latest });
                         close();
-                        this.setStatus(`${count} item(s) renamed.`);
+                        this.setStatus(t("multirename.renamedCount", { count }));
                         this.playSuccessSound();
                         await pane.refresh();
                     } catch (error) {
@@ -1522,26 +1580,26 @@ class MkCommander {
     async packZip() {
         const pane = this.activePane;
         if (pane.mode !== "local") {
-            this.setStatus("ZIP archives can only be created from local files.");
+            this.setStatus(t("zip.onlyLocal"));
             return;
         }
         const sources = pane.selectedPaths();
         if (!sources.length) {
-            this.setStatus("Select files or folders to pack.");
+            this.setStatus(t("zip.selectItems"));
             return;
         }
         try {
-            const suggested = `${basename(pane.localPath) || "archive"}.zip`;
+            const suggested = `${basename(pane.localPath) || t("zip.defaultBaseName")}.zip`;
             const output = await invoke("save_file", {
-                title: "Create ZIP archive",
+                title: t("zip.createTitle"),
                 fileName: suggested,
                 defaultPath: pane.localPath,
             });
             if (!output) return;
-            this.showProgress("Creating ZIP archive", "Compressing ...");
+            this.showProgress(t("zip.creating"), t("zip.compressing"));
             const count = await invoke("archive_create_zip", { sources, output });
             this.closeProgress();
-            this.setStatus(`ZIP archive created with ${count} file(s).`);
+            this.setStatus(t("zip.createdCount", { count }));
             this.playSuccessSound();
             const target = this.otherPane(pane);
             if (target.mode === "local" && driveOf(target.localPath) === driveOf(output)) {
@@ -1550,7 +1608,7 @@ class MkCommander {
             await pane.refresh({ focusPath: output });
         } catch (error) {
             this.closeProgress();
-            this.reportError("ZIP creation failed", error);
+            this.reportError(t("zip.failed"), error);
         }
     }
 
@@ -1559,14 +1617,14 @@ class MkCommander {
         if (pane.mode === "archive") {
             const entries = pane.selectedEntries();
             if (!entries.length) {
-                this.setStatus("Select one or more archive items first.");
+                this.setStatus(t("extract.selectArchiveItems"));
                 return;
             }
             const other = this.otherPane(pane);
             let destination = other.mode === "local" ? other.localPath : null;
             if (!destination) {
                 destination = await invoke("pick_folder", {
-                    title: "Choose extraction destination",
+                    title: t("extract.chooseDestination"),
                     defaultPath: this.settings.directories.left || null,
                 });
             }
@@ -1574,35 +1632,35 @@ class MkCommander {
             try {
                 await this.extractArchiveEntries(pane, destination, entries);
             } catch (error) {
-                this.reportError("Extraction failed", error);
+                this.reportError(t("extract.failed"), error);
             }
             return;
         }
         if (pane.mode !== "local") {
-            this.setStatus("Extraction is available for local ZIP files and archive panels.");
+            this.setStatus(t("extract.onlyAvailable"));
             return;
         }
         const entries = pane.selectedEntries();
         if (entries.length !== 1 || !entries[0].name.toLowerCase().endsWith(".zip")) {
-            this.setStatus("Select exactly one .zip file to extract.");
+            this.setStatus(t("extract.selectOneZip"));
             return;
         }
         try {
             const other = this.otherPane(pane);
             const destination = await invoke("pick_folder", {
-                title: "Choose extraction destination",
+                title: t("extract.chooseDestination"),
                 defaultPath: other.mode === "local" ? other.localPath : pane.localPath,
             });
             if (!destination) return;
-            this.showProgress("Extracting ZIP archive", "Extracting ...");
+            this.showProgress(t("extract.extractingZip"), t("copy.extractingShort"));
             const count = await invoke("archive_extract_zip", { path: entries[0].path, destination });
             this.closeProgress();
-            this.setStatus(`${count} file(s) extracted to ${destination}.`);
+            this.setStatus(t("extract.extractedCount", { count, destination }));
             this.playSuccessSound();
             if (other.mode === "local") await other.refresh();
         } catch (error) {
             this.closeProgress();
-            this.reportError("Extraction failed", error);
+            this.reportError(t("extract.failed"), error);
         }
     }
 
@@ -1634,20 +1692,20 @@ class MkCommander {
             return `<span class="${classes.join(" ")}"><span class="line-number">${number(index)}</span>${escapeHtml(text)}</span>`;
         }).join("");
         const summary = rows.some((row) => row.kind !== "same")
-            ? `${pair.added} line(s) added, ${pair.removed} removed, ${pair.changed} changed`
-            : "No line-level differences (line endings may differ).";
-        return `<p class="hint">Left ↔ Right: ${summary}</p>
+            ? t("diff.summary", { added: pair.added, removed: pair.removed, changed: pair.changed })
+            : t("diff.noDifferences");
+        return `<p class="hint">${t("diff.leftRight", { summary })}</p>
             <div class="diff-view"><pre>${column("left")}</pre><pre>${column("right")}</pre></div>`;
     }
 
     async showFileSync() {
         if (this.leftPane.mode !== "local" || this.rightPane.mode !== "local") {
-            this.setStatus("Content comparison requires two local folders.");
+            this.setStatus(t("compare.localOnly"));
             return;
         }
         const leftRoot = this.leftPane.localPath;
         const rightRoot = this.rightPane.localPath;
-        this.showProgress("File Sync", "Comparing files byte by byte ...");
+        this.showProgress(t("compare.title"), t("compare.comparing"));
         try {
             const [leftFiles, rightFiles] = await Promise.all([
                 invoke("scan_local_files", { root: leftRoot }),
@@ -1682,19 +1740,19 @@ class MkCommander {
                 return "state-left";
             };
             const body = `
-                <p class="hint">Left: ${escapeHtml(leftRoot)}<br />Right: ${escapeHtml(rightRoot)}</p>
-                <p>Identical: ${counts["Identical"] || 0} | Different: ${counts["Different content"] || 0} | Left only: ${counts["Left only"] || 0} | Right only: ${counts["Right only"] || 0}</p>
+                <p class="hint">${t("compare.leftLabel")}: ${escapeHtml(leftRoot)}<br />${t("compare.rightLabel")}: ${escapeHtml(rightRoot)}</p>
+                <p>${t("compare.summaryLine", { identical: counts["Identical"] || 0, different: counts["Different content"] || 0, leftOnly: counts["Left only"] || 0, rightOnly: counts["Right only"] || 0 })}</p>
                 <table class="grid-table" id="file-sync-table">
-                    <thead><tr><th>Relative path</th><th>Result</th></tr></thead>
-                    <tbody>${rows.map((row, index) => `<tr data-index="${index}"><td>${escapeHtml(row.relative)}</td><td class="${classFor(row.state)}">${escapeHtml(row.state)}</td></tr>`).join("")}</tbody>
+                    <thead><tr><th>${t("compare.colRelativePath")}</th><th>${t("compare.colResult")}</th></tr></thead>
+                    <tbody>${rows.map((row, index) => `<tr data-index="${index}"><td>${escapeHtml(row.relative)}</td><td class="${classFor(row.state)}">${escapeHtml(this.syncStateLabel(row.state))}</td></tr>`).join("")}</tbody>
                 </table>
-                <p class="hint">Double-click a row with different content to inspect the text difference.</p>
+                <p class="hint">${t("compare.hint")}</p>
                 <div id="file-sync-diff"></div>`;
             await openModal({
-                title: "File Sync",
+                title: t("compare.title"),
                 body,
                 width: "860px",
-                buttons: [{ label: "Close", value: true, primary: true }],
+                buttons: [{ label: t("common.close"), value: true, primary: true }],
                 onMount: (dialog) => {
                     const diffContainer = dialog.querySelector("#file-sync-diff");
                     dialog.querySelector("#file-sync-table").addEventListener("dblclick", async (event) => {
@@ -1706,10 +1764,10 @@ class MkCommander {
                     });
                 },
             });
-            this.setStatus(`Content comparison complete: ${rows.length} items.`);
+            this.setStatus(t("compare.complete", { count: rows.length }));
         } catch (error) {
             this.closeProgress();
-            this.reportError("File comparison failed", error);
+            this.reportError(t("compare.failed"), error);
         }
     }
 
@@ -1727,21 +1785,21 @@ class MkCommander {
         } else if (localCount === 1 && remote) {
             await this.showRemoteDirectorySync(left.mode === "local" ? left : right, remote);
         } else {
-            this.setStatus("One pane must be local and the other connected to a remote server, or both must be local.");
+            this.setStatus(t("sync.invalidPanes"));
         }
     }
 
     async showLocalDirectorySync() {
         const leftRoot = this.leftPane.localPath;
         const rightRoot = this.rightPane.localPath;
-        this.showProgress("Directory Sync", "Scanning folders ...");
+        this.showProgress(t("sync.localTitle"), t("sync.scanningFolders"));
         let leftFiles;
         let rightFiles;
         try {
             [leftFiles, rightFiles] = await Promise.all([this.scanLocal(leftRoot), this.scanLocal(rightRoot)]);
         } catch (error) {
             this.closeProgress();
-            this.reportError("Directory scan failed", error);
+            this.reportError(t("sync.scanFailed"), error);
             return;
         }
         this.closeProgress();
@@ -1749,46 +1807,46 @@ class MkCommander {
         const rows = this.buildSyncRows(leftFiles, rightFiles, false);
         const rowHtml = rows.map((row, index) => this.syncRowHtml(row, index, "local")).join("");
         const body = `
-            <p class="hint">Left: ${escapeHtml(leftRoot)}<br />Right: ${escapeHtml(rightRoot)}</p>
+            <p class="hint">${t("compare.leftLabel")}: ${escapeHtml(leftRoot)}<br />${t("compare.rightLabel")}: ${escapeHtml(rightRoot)}</p>
             <div class="row">
-                <div class="fixed"><label>Direction</label>
+                <div class="fixed"><label>${t("sync.direction")}</label>
                     <select id="sync-direction">
-                        <option value="ltr">Left → Right</option>
-                        <option value="rtl">Right → Left</option>
+                        <option value="ltr">${t("sync.leftToRight")}</option>
+                        <option value="rtl">${t("sync.rightToLeft")}</option>
                     </select>
                 </div>
-                <div class="fixed"><label>Options</label>
-                    <div class="checkbox-row"><input type="checkbox" id="sync-subdirs" checked /><label for="sync-subdirs">Subdirectories</label></div>
+                <div class="fixed"><label>${t("sync.options")}</label>
+                    <div class="checkbox-row"><input type="checkbox" id="sync-subdirs" checked /><label for="sync-subdirs">${t("sync.subdirectories")}</label></div>
                 </div>
                 <div class="fixed"><label>&nbsp;</label>
-                    <div class="checkbox-row"><input type="checkbox" id="sync-empty" checked /><label for="sync-empty">Empty folders</label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="sync-empty" checked /><label for="sync-empty">${t("sync.emptyFolders")}</label></div>
                 </div>
                 <div class="fixed"><label>&nbsp;</label>
-                    <div class="checkbox-row"><input type="checkbox" id="sync-ignore-date" /><label for="sync-ignore-date">Ignore date/time</label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="sync-ignore-date" /><label for="sync-ignore-date">${t("sync.ignoreDateTime")}</label></div>
                 </div>
                 <div class="fixed"><label>&nbsp;</label>
-                    <div class="checkbox-row"><input type="checkbox" id="sync-content" /><label for="sync-content">Compare contents</label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="sync-content" /><label for="sync-content">${t("sync.compareContents")}</label></div>
                 </div>
             </div>
             <p id="sync-summary" class="hint"></p>
             <div style="max-height:45vh;overflow:auto">
                 <table class="grid-table" id="sync-table">
-                    <thead><tr><th>Transfer</th><th>Relative path</th><th>Comparison</th><th>Left</th><th>Right</th><th>Direction</th></tr></thead>
+                    <thead><tr><th>${t("sync.colTransfer")}</th><th>${t("sync.colRelativePath")}</th><th>${t("sync.colComparison")}</th><th>${t("sync.colLeft")}</th><th>${t("sync.colRight")}</th><th>${t("sync.colDirection")}</th></tr></thead>
                     <tbody>${rowHtml}</tbody>
                 </table>
             </div>
-            <p class="hint">Double-click a file that exists on both sides to inspect its line differences.</p>
+            <p class="hint">${t("sync.hint")}</p>
             <div id="sync-diff"></div>`;
         await openModal({
-            title: "Compare / synchronize directories",
+            title: t("sync.localTitle"),
             body,
             width: "980px",
             buttons: [
-                { label: "Select all", value: "all", secondary: true, keepOpen: true, mnemonic: "a" },
-                { label: "Select none", value: "none", secondary: true, keepOpen: true, mnemonic: "n" },
+                { label: t("sync.selectAll"), value: "all", secondary: true, keepOpen: true, mnemonic: "a" },
+                { label: t("sync.selectNone"), value: "none", secondary: true, keepOpen: true, mnemonic: "n" },
                 { spacer: true },
-                { label: "Synchronize", value: "sync", primary: true, keepOpen: true, mnemonic: "s" },
-                { label: "Close", value: "close", cancel: true },
+                { label: t("sync.synchronize"), value: "sync", primary: true, keepOpen: true, mnemonic: "s" },
+                { label: t("common.close"), value: "close", cancel: true },
             ],
             onMount: (dialog, close) => {
                 const summary = dialog.querySelector("#sync-summary");
@@ -1815,7 +1873,7 @@ class MkCommander {
                     const visible = rows.filter((row) => (subdirs.checked || !row.relative.includes("/")) && (emptyDirs.checked || !row.directory));
                     const differences = visible.filter((row) => row.state !== "Identical").length;
                     const selected = visible.filter((row) => row.available && row.selected).length;
-                    summary.textContent = `${visible.length} items | ${differences} differences | ${selected} selected for transfer`;
+                    summary.textContent = t("sync.summary", { visible: visible.length, differences, selected });
                 };
 
                 tbody.addEventListener("change", (event) => {
@@ -1849,7 +1907,7 @@ class MkCommander {
                 [subdirs, emptyDirs, ignoreDates].forEach((input) => input.addEventListener("change", update));
                 compareContent.addEventListener("change", async () => {
                     if (!compareContent.checked) return;
-                    summary.textContent = "Comparing contents ...";
+                    summary.textContent = t("sync.comparingContents");
                     for (const row of rows) {
                         if (row.left && row.right && !row.directory && row.left.size === row.right.size) {
                             try {
@@ -1882,13 +1940,13 @@ class MkCommander {
                         (row) => row.available && row.selected && row.direction !== "none",
                     );
                     if (!selected.length) {
-                        summary.textContent = "No transferable items selected.";
+                        summary.textContent = t("sync.noTransferable");
                         return;
                     }
                     if (!(await showConfirm(
-                        "Synchronize directories",
-                        `${selected.length} item(s) will be copied. Existing destination files are overwritten. Continue?`,
-                        { okLabel: "Synchronize" },
+                        t("sync.confirmTitle"),
+                        t("sync.confirmMessage", { count: selected.length }),
+                        { okLabel: t("sync.synchronize") },
                     ))) {
                         return;
                     }
@@ -1912,12 +1970,12 @@ class MkCommander {
                             });
                         }
                         close();
-                        this.setStatus(`${count} item(s) synchronized.`);
+                        this.setStatus(t("sync.doneCount", { count }));
                         this.playSuccessSound();
                         await this.leftPane.refresh();
                         await this.rightPane.refresh();
                     } catch (error) {
-                        summary.textContent = `Synchronization failed: ${error}`;
+                        summary.textContent = t("sync.failed", { error });
                     }
                 });
                 update();
@@ -1981,26 +2039,42 @@ class MkCommander {
         return Boolean(row.left) && differs;
     }
 
+    syncStateLabel(state) {
+        const keys = {
+            "Identical": "compare.stateIdentical",
+            "Different content": "compare.stateDifferentContent",
+            "Left only": "compare.stateLeftOnly",
+            "Right only": "compare.stateRightOnly",
+            "Different (content)": "sync.stateDifferentContentParen",
+            "Different (size)": "sync.stateDifferentSize",
+            "Different (date)": "sync.stateDifferentDate",
+            "Check (date)": "sync.stateCheckDate",
+            "FTP only": "sync.stateFtpOnly",
+            "Local only": "sync.stateLocalOnly",
+        };
+        return t(keys[state] || "compare.stateIdentical");
+    }
+
     syncRowHtml(row, index, mode, editable = false) {
         const stateClass = row.state === "Identical"
             ? "state-identical"
             : row.state.startsWith("Different") || row.state.startsWith("Check")
               ? "state-different"
               : "state-left";
-        const leftSize = row.left ? (row.directory ? "folder" : formatSize(row.left.size)) : "";
-        const rightSize = row.right ? (row.directory ? "folder" : formatSize(row.right.size)) : "";
+        const leftSize = row.left ? (row.directory ? t("sync.folderWord") : formatSize(row.left.size)) : "";
+        const rightSize = row.right ? (row.directory ? t("sync.folderWord") : formatSize(row.right.size)) : "";
         const direction = row.direction || "ltr";
         const directionCell = editable
             ? `<select class="sync-row-direction" style="width:110px">
-                    <option value="none" ${direction === "none" ? "selected" : ""}>None</option>
-                    <option value="ltr" ${direction === "ltr" ? "selected" : ""}>Left → Right</option>
-                    <option value="rtl" ${direction === "rtl" ? "selected" : ""}>Right → Left</option>
+                    <option value="none" ${direction === "none" ? "selected" : ""}>${t("sync.none")}</option>
+                    <option value="ltr" ${direction === "ltr" ? "selected" : ""}>${t("sync.leftToRight")}</option>
+                    <option value="rtl" ${direction === "rtl" ? "selected" : ""}>${t("sync.rightToLeft")}</option>
                </select>`
-            : direction === "rtl" ? "Right → Left" : mode === "remote" ? "Local → FTP" : "Left → Right";
+            : direction === "rtl" ? t("sync.rightToLeft") : mode === "remote" ? t("sync.localToFtp") : t("sync.leftToRight");
         return `<tr data-index="${index}">
             <td><input type="checkbox" class="sync-select" ${row.selected && row.available ? "checked" : ""} ${row.available ? "" : "disabled"} /></td>
             <td>${escapeHtml(row.relative)}</td>
-            <td class="${stateClass}">${escapeHtml(row.state)}</td>
+            <td class="${stateClass}">${escapeHtml(this.syncStateLabel(row.state))}</td>
             <td class="numeric">${escapeHtml(leftSize)}</td>
             <td class="numeric">${escapeHtml(rightSize)}</td>
             <td>${directionCell}</td>
@@ -2010,7 +2084,7 @@ class MkCommander {
     async showRemoteDirectorySync(localPane, remotePane) {
         const localRoot = localPane.localPath;
         const remoteRoot = remotePane.remoteDir;
-        this.showProgress("Directory Sync", "Scanning local and remote folders ...");
+        this.showProgress(t("sync.remoteTitle"), t("sync.scanningLocalRemote"));
         let localFiles;
         let remoteFiles;
         try {
@@ -2020,44 +2094,44 @@ class MkCommander {
             ]);
         } catch (error) {
             this.closeProgress();
-            this.reportError("Directory scan failed", error);
+            this.reportError(t("sync.scanFailed"), error);
             return;
         }
         this.closeProgress();
         const rows = this.buildSyncRows(localFiles, remoteFiles, true);
         const body = `
-            <p class="hint">Local: ${escapeHtml(localRoot)}<br />Remote: ${escapeHtml(remoteRoot)}</p>
+            <p class="hint">${t("sync.hintLocal", { path: escapeHtml(localRoot) })}<br />${t("sync.hintRemote", { path: escapeHtml(remoteRoot) })}</p>
             <div class="row">
-                <div class="fixed"><label>Direction</label>
+                <div class="fixed"><label>${t("sync.direction")}</label>
                     <select id="rsync-direction">
-                        <option value="upload">Local → Remote</option>
-                        <option value="download">Remote → Local</option>
+                        <option value="upload">${t("sync.localToRemote")}</option>
+                        <option value="download">${t("sync.remoteToLocal")}</option>
                     </select>
                 </div>
-                <div class="fixed"><label>Options</label>
-                    <div class="checkbox-row"><input type="checkbox" id="rsync-subdirs" checked /><label for="rsync-subdirs">Subdirectories</label></div>
+                <div class="fixed"><label>${t("sync.options")}</label>
+                    <div class="checkbox-row"><input type="checkbox" id="rsync-subdirs" checked /><label for="rsync-subdirs">${t("sync.subdirectories")}</label></div>
                 </div>
                 <div class="fixed"><label>&nbsp;</label>
-                    <div class="checkbox-row"><input type="checkbox" id="rsync-empty" checked /><label for="rsync-empty">Empty folders</label></div>
+                    <div class="checkbox-row"><input type="checkbox" id="rsync-empty" checked /><label for="rsync-empty">${t("sync.emptyFolders")}</label></div>
                 </div>
             </div>
             <p id="rsync-summary" class="hint"></p>
             <div style="max-height:45vh;overflow:auto">
                 <table class="grid-table" id="rsync-table">
-                    <thead><tr><th>Transfer</th><th>Relative path</th><th>Comparison</th><th>Local</th><th>Remote</th><th>Direction</th></tr></thead>
+                    <thead><tr><th>${t("sync.colTransfer")}</th><th>${t("sync.colRelativePath")}</th><th>${t("sync.colComparison")}</th><th>${t("sync.colLocal")}</th><th>${t("sync.colRemote")}</th><th>${t("sync.colDirection")}</th></tr></thead>
                     <tbody></tbody>
                 </table>
             </div>`;
         await openModal({
-            title: "Directory Sync (local ↔ remote)",
+            title: t("sync.remoteTitle"),
             body,
             width: "960px",
             buttons: [
-                { label: "Select all", value: "all", secondary: true, keepOpen: true, mnemonic: "a" },
-                { label: "Select none", value: "none", secondary: true, keepOpen: true, mnemonic: "n" },
+                { label: t("sync.selectAll"), value: "all", secondary: true, keepOpen: true, mnemonic: "a" },
+                { label: t("sync.selectNone"), value: "none", secondary: true, keepOpen: true, mnemonic: "n" },
                 { spacer: true },
-                { label: "Synchronize", value: "sync", primary: true, keepOpen: true, mnemonic: "s" },
-                { label: "Close", value: "close", cancel: true },
+                { label: t("sync.synchronize"), value: "sync", primary: true, keepOpen: true, mnemonic: "s" },
+                { label: t("common.close"), value: "close", cancel: true },
             ],
             onMount: (dialog, close) => {
                 const summary = dialog.querySelector("#rsync-summary");
@@ -2081,7 +2155,7 @@ class MkCommander {
                     const visible = rows.filter((row) => subdirs.checked || !row.relative.includes("/"));
                     const differences = visible.filter((row) => row.state !== "Identical").length;
                     const selected = visible.filter((row) => row.available && row.selected).length;
-                    summary.textContent = `${visible.length} items | ${differences} differences | ${selected} selected for transfer`;
+                    summary.textContent = t("sync.summary", { visible: visible.length, differences, selected });
                 };
                 tbody.addEventListener("change", (event) => {
                     if (!event.target.classList.contains("sync-select")) return;
@@ -2108,13 +2182,13 @@ class MkCommander {
                     const upload = directionSelect.value === "upload";
                     const selected = rows.filter((row) => row.available && row.selected);
                     if (!selected.length) {
-                        summary.textContent = "No transferable items selected.";
+                        summary.textContent = t("sync.noTransferable");
                         return;
                     }
                     if (!(await showConfirm(
-                        "Synchronize with remote",
-                        `${selected.length} item(s) will be transferred. Existing files are overwritten. Continue?`,
-                        { okLabel: "Synchronize" },
+                        t("sync.remoteConfirmTitle"),
+                        t("sync.remoteConfirmMessage", { count: selected.length }),
+                        { okLabel: t("sync.synchronize") },
                     ))) {
                         return;
                     }
@@ -2129,12 +2203,12 @@ class MkCommander {
                             upload,
                         });
                         close();
-                        this.setStatus(`${count} item(s) synchronized with the remote server.`);
+                        this.setStatus(t("sync.remoteDoneCount", { count }));
                         this.playSuccessSound();
                         await localPane.refresh();
                         await remotePane.refresh();
                     } catch (error) {
-                        summary.textContent = `Synchronization failed: ${error}`;
+                        summary.textContent = t("sync.failed", { error });
                     }
                 });
                 update();
@@ -2149,10 +2223,10 @@ class MkCommander {
         const profiles = this.settings.profiles || [];
         if (!profiles.length) {
             await openModal({
-                title: "Connect to a saved profile",
+                title: t("connect.profilePickerTitle"),
                 width: "440px",
-                body: `<p class="dialog-message">No saved FTP profiles yet. Use Connections → Connect… to enter a server once and save it as a profile.</p>`,
-                buttons: [{ label: "Cancel", value: "cancel", cancel: true, primary: true }],
+                body: `<p class="dialog-message">${t("connect.noProfilesMessage")}</p>`,
+                buttons: [{ label: t("common.cancel"), value: "cancel", cancel: true, primary: true }],
             });
             return;
         }
@@ -2167,16 +2241,16 @@ class MkCommander {
         }
 
         const chosen = await openModal({
-            title: "Connect to a saved profile",
+            title: t("connect.profilePickerTitle"),
             width: "480px",
             body: `
-                <p class="dialog-message">Select a profile and press Enter (or double-click) to connect:</p>
+                <p class="dialog-message">${t("connect.selectProfileHint")}</p>
                 <ul class="profile-list" tabindex="0" autofocus>
                     ${profiles.map((profile, index) => `<li data-index="${index}" class="${index === selectedIndex ? "selected" : ""}"><span class="profile-list-name">${escapeHtml(profile.name)}</span><span class="profile-list-target">${escapeHtml(profile.protocol)} ${escapeHtml(profile.host)}${profile.port ? `:${escapeHtml(profile.port)}` : ""}</span></li>`).join("")}
                 </ul>`,
             buttons: [
-                { label: "Connect", value: "connect", primary: true, mnemonic: "c" },
-                { label: "Cancel", value: "cancel", cancel: true },
+                { label: t("connect.connectButton"), value: "connect", primary: true, mnemonic: "c" },
+                { label: t("common.cancel"), value: "cancel", cancel: true },
             ],
             onMount: (dialog) => {
                 const list = dialog.querySelector(".profile-list");
@@ -2222,38 +2296,38 @@ class MkCommander {
             .map((profile) => `<option value="${escapeHtml(profile.name)}">${escapeHtml(profile.name)} (${escapeHtml(profile.protocol)} ${escapeHtml(profile.host)})</option>`)
             .join("");
         const body = `
-            <label>Saved profiles</label>
+            <label>${t("connect.savedProfiles")}</label>
             <div class="row">
-                <div><select id="conn-profile"><option value="">— select a profile —</option>${options}</select></div>
-                <button type="button" class="secondary fixed" id="conn-load">Load</button>
-                <button type="button" class="secondary fixed" id="conn-delete">Delete</button>
+                <div><select id="conn-profile"><option value="">${t("connect.selectProfile")}</option>${options}</select></div>
+                <button type="button" class="secondary fixed" id="conn-load">${t("connect.load")}</button>
+                <button type="button" class="secondary fixed" id="conn-delete">${t("connect.delete")}</button>
             </div>
-            <label>Profile name (for saving)</label>
+            <label>${t("connect.profileName")}</label>
             <input type="text" id="conn-name" value="${escapeHtml(last?.name || "")}" />
             <div class="row">
-                <div><label>Protocol</label><select id="conn-protocol">
+                <div><label>${t("connect.protocol")}</label><select id="conn-protocol">
                     <option value="FTP" ${protocol === "FTP" ? "selected" : ""}>FTP</option>
-                    <option value="FTPS" ${protocol === "FTPS" ? "selected" : ""}>FTPS (explicit TLS)</option>
+                    <option value="FTPS" ${protocol === "FTPS" ? "selected" : ""}>${t("connect.ftpsLabel")}</option>
                     <option value="SFTP" ${protocol === "SFTP" ? "selected" : ""}>SFTP</option>
                 </select></div>
-                <div><label>Host</label><input type="text" id="conn-host" value="${escapeHtml(last?.host || "")}" /></div>
-                <div class="fixed"><label>Port</label><input type="number" id="conn-port" value="${port}" style="width:90px" /></div>
+                <div><label>${t("connect.host")}</label><input type="text" id="conn-host" value="${escapeHtml(last?.host || "")}" /></div>
+                <div class="fixed"><label>${t("connect.port")}</label><input type="number" id="conn-port" value="${port}" style="width:90px" /></div>
             </div>
-            <label>User name</label>
+            <label>${t("connect.userName")}</label>
             <input type="text" id="conn-user" value="${escapeHtml(last?.username || "")}" autocomplete="off" />
-            <label>Password</label>
+            <label>${t("connect.password")}</label>
             <input type="password" id="conn-password" value="${escapeHtml(last?.password || "")}" autocomplete="off" />
-            <label>Start directory</label>
+            <label>${t("connect.startDirectory")}</label>
             <input type="text" id="conn-directory" value="${escapeHtml(last?.directory || "/")}" />
-            <div class="checkbox-row"><input type="checkbox" id="conn-save" /><label for="conn-save">Save this profile</label></div>
+            <div class="checkbox-row"><input type="checkbox" id="conn-save" /><label for="conn-save">${t("connect.saveProfile")}</label></div>
             <div class="progress-label" id="conn-error"></div>`;
         await openModal({
-            title: "Connect to FTP / FTPS / SFTP",
+            title: t("connect.dialogTitle"),
             body,
             width: "620px",
             buttons: [
-                { label: "Connect", value: "connect", primary: true, keepOpen: true, mnemonic: "c" },
-                { label: "Cancel", value: "cancel", cancel: true, mnemonic: "a" },
+                { label: t("connect.connectButton"), value: "connect", primary: true, keepOpen: true, mnemonic: "c" },
+                { label: t("common.cancel"), value: "cancel", cancel: true, mnemonic: "a" },
             ],
             onMount: (dialog, close) => {
                 const fields = {
@@ -2284,17 +2358,17 @@ class MkCommander {
                     const profile = profiles.find((item) => item.name === profileSelect.value);
                     if (!profile) return;
                     if (!(await showConfirm(
-                        "Delete profile",
-                        `Delete the saved profile "${profile.name}"?`,
-                        { danger: true, okLabel: "Delete" },
+                        t("connect.deleteProfileTitle"),
+                        t("connect.deleteProfileMessage", { name: profile.name }),
+                        { danger: true, okLabel: t("common.delete") },
                     ))) return;
                     try {
                         await invoke("profile_delete", { name: profile.name });
                         this.settings.profiles = this.settings.profiles.filter((item) => item.name !== profile.name);
-                        profileSelect.innerHTML = '<option value="">— select a profile —</option>' + this.settings.profiles
+                        profileSelect.innerHTML = `<option value="">${t("connect.selectProfile")}</option>` + this.settings.profiles
                             .map((item) => `<option value="${escapeHtml(item.name)}">${escapeHtml(item.name)} (${escapeHtml(item.protocol)} ${escapeHtml(item.host)})</option>`)
                             .join("");
-                        errorLabel.textContent = "Profile deleted.";
+                        errorLabel.textContent = t("connect.profileDeleted");
                     } catch (error) {
                         errorLabel.textContent = String(error);
                     }
@@ -2316,7 +2390,7 @@ class MkCommander {
                         save: dialog.querySelector("#conn-save").checked,
                     };
                     if (!config.host) {
-                        errorLabel.textContent = "Enter a host name.";
+                        errorLabel.textContent = t("connect.enterHost");
                         return;
                     }
                     close();
@@ -2330,14 +2404,14 @@ class MkCommander {
     async connectRemote(config) {
         let target = this.activePane.mode === "archive" ? this.otherPane(this.activePane) : this.activePane;
         if (target.mode === "archive") {
-            this.setStatus("Connect from a local panel.");
+            this.setStatus(t("connect.fromLocalPanel"));
             return;
         }
         const previousRemote = this.remotePane();
         if (previousRemote && previousRemote !== target) {
             await this.disconnectRemote(previousRemote, { silent: true });
         }
-        this.showProgress("Connecting", `Connecting to ${config.protocol} ${config.host} ...`);
+        this.showProgress(t("connect.connectingTitle"), t("connect.connectingTo", { protocol: config.protocol, host: config.host }));
         try {
             const [info, entries] = await invoke("remote_connect", {
                 protocol: config.protocol,
@@ -2352,7 +2426,7 @@ class MkCommander {
             this.setActivePane(target);
             this.updateRemoteUi();
             this.playSuccessSound();
-            this.setStatus(`Connected to ${info.protocol}: ${info.host}`);
+            this.setStatus(t("connect.connectedTo", { protocol: info.protocol, host: info.host }));
             try {
                 await invoke("last_connection_save", {
                     connection: {
@@ -2388,7 +2462,7 @@ class MkCommander {
             }
         } catch (error) {
             this.closeProgress();
-            this.reportError("Connection failed", error);
+            this.reportError(t("connect.failed"), error);
         }
     }
 
@@ -2419,7 +2493,7 @@ class MkCommander {
             await pane.refresh({ preserveKey: null });
         }
         this.updateRemoteUi();
-        if (!options.silent) this.setStatus("Remote connection closed.");
+        if (!options.silent) this.setStatus(t("connect.remoteClosed"));
     }
 
     async reconnectLast() {
@@ -2454,7 +2528,7 @@ class MkCommander {
         // Persist immediately (not via the 500 ms debounce) so closing the
         // app right after toggling cannot lose the new state.
         void this.persistDirectories();
-        this.setStatus(`Hidden files ${this.showHiddenFiles ? "shown" : "hidden"}.`);
+        this.setStatus(t("status.hiddenState", { state: this.showHiddenFiles ? t("common.shown") : t("common.hidden") }));
     }
 
     showContextMenu(pane, x, y) {
@@ -2463,31 +2537,31 @@ class MkCommander {
         const isFile = entry && !entry.directory && !entry.parent;
         const items = [];
         const add = (label, action, enabled = true) => items.push({ label, action, enabled });
-        add("Open", () => (entry ? this.openEntry(pane, entry) : pane.enter()), Boolean(entry));
+        add(t("context.open"), () => (entry ? this.openEntry(pane, entry) : pane.enter()), Boolean(entry));
         if (pane.mode === "local" && isFile) {
-            add("Open with…", () => invoke("open_with", { path: entry.path }).catch((error) => this.reportError("Open with failed", error)));
-            add("Show in Explorer", () => invoke("reveal_in_explorer", { path: entry.path }).catch((error) => this.reportError("Explorer could not be opened", error)));
+            add(t("context.openWith"), () => invoke("open_with", { path: entry.path }).catch((error) => this.reportError(t("context.openWithFailed"), error)));
+            add(t("context.showInExplorer"), () => invoke("reveal_in_explorer", { path: entry.path }).catch((error) => this.reportError(t("context.explorerFailed"), error)));
         }
-        add("View in opposite pane (F3)", () => this.previewFocused(), Boolean(entry));
-        if (pane.mode !== "archive") add("Edit (F4)", () => this.editFocused(), Boolean(isFile));
-        add("Rename (F2)", () => this.renameSelected(), Boolean(entry && !entry.parent));
-        add("Copy to other pane (F5)", () => this.copyOrMove(false), Boolean(entry));
-        add("Move to other pane (F6)", () => this.copyOrMove(true), Boolean(entry));
-        add("Delete (F8)", () => this.deleteSelected(), Boolean(entry));
-        add("Pack ZIP", () => this.packZip(), pane.mode === "local" && Boolean(entry));
+        add(t("context.viewOpposite"), () => this.previewFocused(), Boolean(entry));
+        if (pane.mode !== "archive") add(t("context.edit"), () => this.editFocused(), Boolean(isFile));
+        add(t("context.rename"), () => this.renameSelected(), Boolean(entry && !entry.parent));
+        add(t("context.copy"), () => this.copyOrMove(false), Boolean(entry));
+        add(t("context.move"), () => this.copyOrMove(true), Boolean(entry));
+        add(t("context.delete"), () => this.deleteSelected(), Boolean(entry));
+        add(t("context.packZip"), () => this.packZip(), pane.mode === "local" && Boolean(entry));
         if (pane.mode === "archive" || (pane.mode === "local" && isFile && entry.name.toLowerCase().endsWith(".zip"))) {
-            add("Extract", () => this.extractSelected(), Boolean(entry));
+            add(t("context.extract"), () => this.extractSelected(), Boolean(entry));
         }
-        add("Properties", () => this.showProperties(), Boolean(entry && !entry.parent));
+        add(t("context.properties"), () => this.showProperties(), Boolean(entry && !entry.parent));
         items.push({ separator: true });
         if (pane.mode === "local") {
-            add("Toggle hidden files", () => this.toggleHidden());
-            add("Refresh", () => pane.refresh());
+            add(t("context.toggleHiddenFiles"), () => this.toggleHidden());
+            add(t("context.refresh"), () => pane.refresh());
         } else if (pane.mode === "remote") {
-            add("Refresh", () => pane.refresh());
-            add("Disconnect", () => this.disconnectRemote(pane), true);
+            add(t("context.refresh"), () => pane.refresh());
+            add(t("context.disconnect"), () => this.disconnectRemote(pane), true);
         } else if (pane.mode === "archive") {
-            add("Leave archive", () => pane.goUp(), pane.archiveHistory.length > 0 || Boolean(pane.archive?.dir));
+            add(t("context.leaveArchive"), () => pane.goUp(), pane.archiveHistory.length > 0 || Boolean(pane.archive?.dir));
         }
         menu.innerHTML = "";
         for (const item of items) {
@@ -2565,7 +2639,7 @@ class MkCommander {
             const overlay = document.getElementById("intro-overlay");
             overlay.innerHTML = `
                 <video src="${convertFileSrc(introspection)}" autoplay></video>
-                <button type="button" class="secondary" id="intro-skip">Skip intro</button>`;
+                <button type="button" class="secondary" id="intro-skip">${t("intro.skip")}</button>`;
             overlay.classList.remove("hidden");
             const close = () => {
                 overlay.classList.add("hidden");
@@ -2583,8 +2657,9 @@ class MkCommander {
 window.addEventListener("DOMContentLoaded", () => {
     const app = new MkCommander();
     window.mkcommander = app;
-    app.start().catch((error) => {
+    app.start().catch(async (error) => {
         console.error(error);
-        showError("MkCommander could not start", String(error));
+        await initI18n("en").catch(() => {});
+        showError(t("startup.failed"), String(error));
     });
 });

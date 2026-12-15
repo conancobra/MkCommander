@@ -9,66 +9,70 @@
 </head>
 <body>
 <div id="app">
-    <nav id="menubar" aria-label="Main menu">
+    <nav id="menubar" aria-label="Main menu" data-i18n-aria-label="menu.mainAria">
         <div class="menu" data-menu="file">
-            <button type="button" class="menu-top" data-mnemonic="f" aria-haspopup="true" aria-expanded="false"><u>F</u>ile</button>
+            <button type="button" class="menu-top" data-mnemonic="f" aria-haspopup="true" aria-expanded="false" data-i18n-html="menu.file"><u>F</u>ile</button>
             <div class="menu-dropdown" role="menu" hidden>
-                <button type="button" class="menu-item" data-action="view" data-mnemonic="w"><span class="menu-label">Vie<u>w</u></span><span class="menu-shortcut">F3</span></button>
-                <button type="button" class="menu-item" data-action="edit" data-mnemonic="i"><span class="menu-label">Ed<u>i</u>t</span><span class="menu-shortcut">F4</span></button>
-                <button type="button" class="menu-item" data-action="copy" data-mnemonic="y"><span class="menu-label">Cop<u>y</u></span><span class="menu-shortcut">F5</span></button>
-                <button type="button" class="menu-item" data-action="move" data-mnemonic="o"><span class="menu-label">M<u>o</u>ve</span><span class="menu-shortcut">F6</span></button>
-                <button type="button" class="menu-item" data-action="mkdir" data-mnemonic="n"><span class="menu-label"><u>N</u>ew folder</span><span class="menu-shortcut">F7</span></button>
-                <button type="button" class="menu-item" data-action="delete" data-mnemonic="d"><span class="menu-label"><u>D</u>elete</span><span class="menu-shortcut">F8</span></button>
+                <button type="button" class="menu-item" data-action="view" data-mnemonic="w"><span class="menu-label" data-i18n-html="menu.viewAction">Vie<u>w</u></span><span class="menu-shortcut">F3</span></button>
+                <button type="button" class="menu-item" data-action="edit" data-mnemonic="i"><span class="menu-label" data-i18n-html="menu.editAction">Ed<u>i</u>t</span><span class="menu-shortcut">F4</span></button>
+                <button type="button" class="menu-item" data-action="copy" data-mnemonic="y"><span class="menu-label" data-i18n-html="menu.copy">Cop<u>y</u></span><span class="menu-shortcut">F5</span></button>
+                <button type="button" class="menu-item" data-action="move" data-mnemonic="o"><span class="menu-label" data-i18n-html="menu.move">M<u>o</u>ve</span><span class="menu-shortcut">F6</span></button>
+                <button type="button" class="menu-item" data-action="mkdir" data-mnemonic="n"><span class="menu-label" data-i18n-html="menu.newFolder"><u>N</u>ew folder</span><span class="menu-shortcut">F7</span></button>
+                <button type="button" class="menu-item" data-action="delete" data-mnemonic="d"><span class="menu-label" data-i18n-html="menu.delete"><u>D</u>elete</span><span class="menu-shortcut">F8</span></button>
                 <div class="menu-separator"></div>
-                <button type="button" class="menu-item" data-action="rename" data-mnemonic="r"><span class="menu-label"><u>R</u>ename</span><span class="menu-shortcut">F2</span></button>
-                <button type="button" class="menu-item" data-action="multirename" data-mnemonic="m"><span class="menu-label"><u>M</u>ulti-rename</span></button>
-                <button type="button" class="menu-item" data-action="pack" data-mnemonic="p"><span class="menu-label"><u>P</u>ack ZIP</span></button>
-                <button type="button" class="menu-item" data-action="extract" data-mnemonic="x"><span class="menu-label">E<u>x</u>tract</span></button>
+                <button type="button" class="menu-item" data-action="rename" data-mnemonic="r"><span class="menu-label" data-i18n-html="menu.rename"><u>R</u>ename</span><span class="menu-shortcut">F2</span></button>
+                <button type="button" class="menu-item" data-action="multirename" data-mnemonic="m"><span class="menu-label" data-i18n-html="menu.multiRename"><u>M</u>ulti-rename</span></button>
+                <button type="button" class="menu-item" data-action="pack" data-mnemonic="p"><span class="menu-label" data-i18n-html="menu.packZip"><u>P</u>ack ZIP</span></button>
+                <button type="button" class="menu-item" data-action="extract" data-mnemonic="x"><span class="menu-label" data-i18n-html="menu.extract">E<u>x</u>tract</span></button>
             </div>
         </div>
         <div class="menu" data-menu="edit">
-            <button type="button" class="menu-top" data-mnemonic="e" aria-haspopup="true" aria-expanded="false"><u>E</u>dit</button>
+            <button type="button" class="menu-top" data-mnemonic="e" aria-haspopup="true" aria-expanded="false" data-i18n-html="menu.edit"><u>E</u>dit</button>
             <div class="menu-dropdown" role="menu" hidden>
-                <button type="button" class="menu-item" data-action="select-all" data-mnemonic="s"><span class="menu-label"><u>S</u>elect all</span><span class="menu-shortcut">Ctrl+A</span></button>
-                <button type="button" class="menu-item" data-action="mark-all" data-mnemonic="m"><span class="menu-label"><u>M</u>ark all visible</span><span class="menu-shortcut">Ctrl+M</span></button>
-                <button type="button" class="menu-item" data-action="mark" data-mnemonic="u"><span class="menu-label">Mark / <u>u</u>nmark</span><span class="menu-shortcut">Space</span></button>
+                <button type="button" class="menu-item" data-action="select-all" data-mnemonic="s"><span class="menu-label" data-i18n-html="menu.selectAll"><u>S</u>elect all</span><span class="menu-shortcut">Ctrl+A</span></button>
+                <button type="button" class="menu-item" data-action="mark-all" data-mnemonic="m"><span class="menu-label" data-i18n-html="menu.markAllVisible"><u>M</u>ark all visible</span><span class="menu-shortcut">Ctrl+M</span></button>
+                <button type="button" class="menu-item" data-action="mark" data-mnemonic="u"><span class="menu-label" data-i18n-html="menu.markUnmark">Mark / <u>u</u>nmark</span><span class="menu-shortcut">Space</span></button>
             </div>
         </div>
         <div class="menu" data-menu="view">
-            <button type="button" class="menu-top" data-mnemonic="v" aria-haspopup="true" aria-expanded="false"><u>V</u>iew</button>
+            <button type="button" class="menu-top" data-mnemonic="v" aria-haspopup="true" aria-expanded="false" data-i18n-html="menu.view"><u>V</u>iew</button>
             <div class="menu-dropdown" role="menu" hidden>
-                <button type="button" class="menu-item" data-action="hidden" data-mnemonic="l"><span class="menu-label">Toggle hidden fi<u>l</u>es</span></button>
-                <button type="button" class="menu-item" data-action="refresh" data-mnemonic="r"><span class="menu-label"><u>R</u>efresh</span><span class="menu-shortcut">Ctrl+R</span></button>
-                <button type="button" class="menu-item" data-action="refresh-both" data-mnemonic="b"><span class="menu-label">Refresh <u>b</u>oth panes</span></button>
-                <button type="button" class="menu-item" data-action="swap" data-mnemonic="s"><span class="menu-label"><u>S</u>wap panes</span></button>
+                <button type="button" class="menu-item" data-action="hidden" data-mnemonic="l"><span class="menu-label" data-i18n-html="menu.toggleHiddenFiles">Toggle hidden fi<u>l</u>es</span></button>
+                <button type="button" class="menu-item" data-action="refresh" data-mnemonic="r"><span class="menu-label" data-i18n-html="menu.refresh"><u>R</u>efresh</span><span class="menu-shortcut">Ctrl+R</span></button>
+                <button type="button" class="menu-item" data-action="refresh-both" data-mnemonic="b"><span class="menu-label" data-i18n-html="menu.refreshBothPanes">Refresh <u>b</u>oth panes</span></button>
+                <button type="button" class="menu-item" data-action="swap" data-mnemonic="s"><span class="menu-label" data-i18n-html="menu.swapPanes"><u>S</u>wap panes</span></button>
             </div>
         </div>
         <div class="menu" data-menu="connections">
-            <button type="button" class="menu-top" data-mnemonic="c" aria-haspopup="true" aria-expanded="false"><u>C</u>onnections</button>
+            <button type="button" class="menu-top" data-mnemonic="c" aria-haspopup="true" aria-expanded="false" data-i18n-html="menu.connections"><u>C</u>onnections</button>
             <div class="menu-dropdown" role="menu" hidden>
-                <button type="button" class="menu-item" data-action="connect" data-mnemonic="n"><span class="menu-label">Co<u>n</u>nect…</span><span class="menu-shortcut">Ctrl+F</span></button>
-                <button type="button" class="menu-item" data-action="reconnect" data-mnemonic="r"><span class="menu-label"><u>R</u>econnect last</span></button>
-                <button type="button" class="menu-item" data-action="disconnect" data-mnemonic="d"><span class="menu-label"><u>D</u>isconnect</span></button>
+                <button type="button" class="menu-item" data-action="connect" data-mnemonic="n"><span class="menu-label" data-i18n-html="menu.connect">Co<u>n</u>nect…</span><span class="menu-shortcut">Ctrl+F</span></button>
+                <button type="button" class="menu-item" data-action="reconnect" data-mnemonic="r"><span class="menu-label" data-i18n-html="menu.reconnectLast"><u>R</u>econnect last</span></button>
+                <button type="button" class="menu-item" data-action="disconnect" data-mnemonic="d"><span class="menu-label" data-i18n-html="menu.disconnect"><u>D</u>isconnect</span></button>
             </div>
         </div>
         <div class="menu" data-menu="tools">
-            <button type="button" class="menu-top" data-mnemonic="t" aria-haspopup="true" aria-expanded="false"><u>T</u>ools</button>
+            <button type="button" class="menu-top" data-mnemonic="t" aria-haspopup="true" aria-expanded="false" data-i18n-html="menu.tools"><u>T</u>ools</button>
             <div class="menu-dropdown" role="menu" hidden>
-                <button type="button" class="menu-item" data-action="find" data-mnemonic="n"><span class="menu-label">Fi<u>n</u>d files…</span><span class="menu-shortcut">Alt+F7</span></button>
-                <button type="button" class="menu-item" data-action="compare" data-mnemonic="a"><span class="menu-label">Comp<u>a</u>re files…</span></button>
-                <button type="button" class="menu-item" data-action="sync" data-mnemonic="s"><span class="menu-label"><u>S</u>ynchronize directories…</span></button>
+                <button type="button" class="menu-item" data-action="find" data-mnemonic="n"><span class="menu-label" data-i18n-html="menu.findFiles">Fi<u>n</u>d files…</span><span class="menu-shortcut">Alt+F7</span></button>
+                <button type="button" class="menu-item" data-action="compare" data-mnemonic="a"><span class="menu-label" data-i18n-html="menu.compareFiles">Comp<u>a</u>re files…</span></button>
+                <button type="button" class="menu-item" data-action="sync" data-mnemonic="s"><span class="menu-label" data-i18n-html="menu.synchronizeDirectories"><u>S</u>ynchronize directories…</span></button>
                 <div class="menu-separator"></div>
-                <button type="button" class="menu-item" data-action="mise" data-mnemonic="m"><span class="menu-label"><u>M</u>ise packages…</span></button>
-                <button type="button" class="menu-item" data-action="terminal" data-mnemonic="i"><span class="menu-label">Term<u>i</u>nal</span></button>
-                <button type="button" class="menu-item hidden" data-action="bg-transfer" data-mnemonic="b"><span class="menu-label"><u>B</u>ackground transfer…</span></button>
+                <button type="button" class="menu-item" data-action="mise" data-mnemonic="m"><span class="menu-label" data-i18n-html="menu.misePackages"><u>M</u>ise packages…</span></button>
+                <button type="button" class="menu-item" data-action="terminal" data-mnemonic="i"><span class="menu-label" data-i18n-html="menu.terminal">Term<u>i</u>nal</span></button>
+                <button type="button" class="menu-item hidden" data-action="bg-transfer" data-mnemonic="b"><span class="menu-label" data-i18n-html="menu.backgroundTransfer"><u>B</u>ackground transfer…</span></button>
             </div>
         </div>
         <div class="menu" data-menu="help">
-            <button type="button" class="menu-top" data-mnemonic="h" aria-haspopup="true" aria-expanded="false"><u>H</u>elp</button>
+            <button type="button" class="menu-top" data-mnemonic="h" aria-haspopup="true" aria-expanded="false" data-i18n-html="menu.help"><u>H</u>elp</button>
             <div class="menu-dropdown" role="menu" hidden>
-                <button type="button" class="menu-item" data-action="shortcuts" data-mnemonic="k"><span class="menu-label"><u>K</u>eyboard shortcuts…</span></button>
-                <button type="button" class="menu-item" data-action="about" data-mnemonic="a"><span class="menu-label"><u>A</u>bout MkCommander…</span></button>
-                <button type="button" class="menu-item" data-action="developer" data-mnemonic="d"><span class="menu-label"><u>D</u>eveloper…</span></button>
+                <div class="menu-subitem">
+                    <button type="button" class="menu-item" data-action="language" data-mnemonic="g" aria-haspopup="true"><span class="menu-label" data-i18n-html="menu.language">Lan<u>g</u>uage</span><span class="menu-sub-arrow">▸</span></button>
+                    <div class="menu-submenu hidden" id="language-submenu" role="menu"></div>
+                </div>
+                <button type="button" class="menu-item" data-action="shortcuts" data-mnemonic="k"><span class="menu-label" data-i18n-html="menu.keyboardShortcuts"><u>K</u>eyboard shortcuts…</span></button>
+                <button type="button" class="menu-item" data-action="about" data-mnemonic="a"><span class="menu-label" data-i18n-html="menu.about"><u>A</u>bout MkCommander…</span></button>
+                <button type="button" class="menu-item" data-action="developer" data-mnemonic="d"><span class="menu-label" data-i18n-html="menu.developer"><u>D</u>eveloper…</span></button>
             </div>
         </div>
     </nav>
@@ -76,19 +80,19 @@
     <main id="panes">
         <section class="pane" id="pane-left" data-side="left">
             <div class="pane-toolbar">
-                <select class="drive" title="Select drive"></select>
-                <input class="path-input" type="text" spellcheck="false" title="Current path" />
-                <button class="btn-browse" title="Choose folder">…</button>
-                <button class="btn-up" title="Parent folder (Backspace)">↑</button>
-                <button class="btn-refresh" title="Refresh (Ctrl+R)">↻</button>
-                <input class="filter-input" type="text" spellcheck="false" placeholder="Filter" title="Filter the list" />
+                <select class="drive" title="Select drive" data-i18n-title="toolbar.selectDrive"></select>
+                <input class="path-input" type="text" spellcheck="false" title="Current path" data-i18n-title="toolbar.currentPath" />
+                <button class="btn-browse" title="Choose folder" data-i18n-title="toolbar.chooseFolder">…</button>
+                <button class="btn-up" title="Parent folder (Backspace)" data-i18n-title="toolbar.parentFolder">↑</button>
+                <button class="btn-refresh" title="Refresh (Ctrl+R)" data-i18n-title="toolbar.refresh">↻</button>
+                <input class="filter-input" type="text" spellcheck="false" placeholder="Filter" data-i18n-placeholder="toolbar.filterPlaceholder" title="Filter the list" data-i18n-title="toolbar.filterTitle" />
                 <span class="pane-remote-badge"></span>
             </div>
             <div class="list-header">
-                <div data-col="name">Name</div>
-                <div data-col="ext">Ext</div>
-                <div data-col="size" class="numeric">Size</div>
-                <div data-col="modified">Modified</div>
+                <div data-col="name" data-i18n="columns.name">Name</div>
+                <div data-col="ext" data-i18n="columns.ext">Ext</div>
+                <div data-col="size" class="numeric" data-i18n="columns.size">Size</div>
+                <div data-col="modified" data-i18n="columns.modified">Modified</div>
             </div>
             <div class="list-body">
                 <div class="list-spacer">
@@ -100,7 +104,7 @@
                     <span class="preview-name"></span>
                     <span class="preview-encoding hint"></span>
                     <span class="spacer"></span>
-                    <button class="secondary btn-show-list" title="Close the preview and show the file list">Show file list</button>
+                    <button class="secondary btn-show-list" title="Close the preview and show the file list" data-i18n-title="previewPanel.showFileListTitle" data-i18n="previewPanel.showFileList">Show file list</button>
                 </div>
                 <div class="preview-content"></div>
             </div>
@@ -110,59 +114,59 @@
                 <span class="file-count"></span>
             </div>
             <div class="clone-bar">
-                <select class="git-command-select" title="Git action">
-                    <option value="" selected>— Git action —</option>
-                    <option value="clone">Clone repository locally</option>
-                    <option value="init">Initialize new repository</option>
-                    <option value="remote-add">Add remote connection</option>
-                    <option value="status">Check status</option>
-                    <option value="status-s">Check compact status</option>
-                    <option value="checkout-b">Create and switch to new branch</option>
-                    <option value="branch-create">Create branch only</option>
-                    <option value="checkout">Switch to existing branch</option>
-                    <option value="branch-list">Show all branches</option>
-                    <option value="branch-v">Show branches with details</option>
-                    <option value="add-dot">Stage all changes</option>
-                    <option value="commit">Save changes (commit)</option>
-                    <option value="push">Upload changes (push)</option>
-                    <option value="push-u">Upload new branch for the first time</option>
-                    <option value="pull">Fetch and apply changes (pull)</option>
-                    <option value="fetch">Download changes only (fetch)</option>
-                    <option value="merge">Merge branch</option>
-                    <option value="branch-d">Delete local branch safely</option>
-                    <option value="branch-D">Force-delete local branch</option>
-                    <option value="push-delete">Delete remote branch on GitHub</option>
-                    <option value="log">Show commit history</option>
-                    <option value="log-oneline">Show compact history</option>
-                    <option value="diff">Show unstaged changes</option>
-                    <option value="stash">Stash changes</option>
-                    <option value="stash-pop">Restore stashed changes</option>
-                    <option value="stash-list">Show stashed changes</option>
-                    <option value="reset">Unstage changes (reset)</option>
-                    <option value="reset-hard">Discard all unstaged changes</option>
+                <select class="git-command-select" title="Git action" data-i18n-title="git.actionTitle">
+                    <option value="" selected data-i18n="git.selectAction">— Git action —</option>
+                    <option value="clone" data-i18n="git.action.clone">Clone repository locally</option>
+                    <option value="init" data-i18n="git.action.init">Initialize new repository</option>
+                    <option value="remote-add" data-i18n="git.action.remoteAdd">Add remote connection</option>
+                    <option value="status" data-i18n="git.action.status">Check status</option>
+                    <option value="status-s" data-i18n="git.action.statusS">Check compact status</option>
+                    <option value="checkout-b" data-i18n="git.action.checkoutB">Create and switch to new branch</option>
+                    <option value="branch-create" data-i18n="git.action.branchCreate">Create branch only</option>
+                    <option value="checkout" data-i18n="git.action.checkout">Switch to existing branch</option>
+                    <option value="branch-list" data-i18n="git.action.branchList">Show all branches</option>
+                    <option value="branch-v" data-i18n="git.action.branchV">Show branches with details</option>
+                    <option value="add-dot" data-i18n="git.action.addDot">Stage all changes</option>
+                    <option value="commit" data-i18n="git.action.commit">Save changes (commit)</option>
+                    <option value="push" data-i18n="git.action.push">Upload changes (push)</option>
+                    <option value="push-u" data-i18n="git.action.pushU">Upload new branch for the first time</option>
+                    <option value="pull" data-i18n="git.action.pull">Fetch and apply changes (pull)</option>
+                    <option value="fetch" data-i18n="git.action.fetch">Download changes only (fetch)</option>
+                    <option value="merge" data-i18n="git.action.merge">Merge branch</option>
+                    <option value="branch-d" data-i18n="git.action.branchD">Delete local branch safely</option>
+                    <option value="branch-D" data-i18n="git.action.branchBigD">Force-delete local branch</option>
+                    <option value="push-delete" data-i18n="git.action.pushDelete">Delete remote branch on GitHub</option>
+                    <option value="log" data-i18n="git.action.log">Show commit history</option>
+                    <option value="log-oneline" data-i18n="git.action.logOneline">Show compact history</option>
+                    <option value="diff" data-i18n="git.action.diff">Show unstaged changes</option>
+                    <option value="stash" data-i18n="git.action.stash">Stash changes</option>
+                    <option value="stash-pop" data-i18n="git.action.stashPop">Restore stashed changes</option>
+                    <option value="stash-list" data-i18n="git.action.stashList">Show stashed changes</option>
+                    <option value="reset" data-i18n="git.action.reset">Unstage changes (reset)</option>
+                    <option value="reset-hard" data-i18n="git.action.resetHard">Discard all unstaged changes</option>
                 </select>
                 <span class="git-input-wrap"><span class="git-input-highlight" aria-hidden="true"></span><input class="clone-input" type="text" spellcheck="false" autocomplete="off"
-                    placeholder="Select an action above, or type a git command…"
-                    title="Full git command — edit if needed, then run it with the ▶ button" /></span>
-                <button type="button" class="git-run-btn" title="Run Git command" aria-label="Run Git command">▶</button>
+                    placeholder="Select an action above, or type a git command…" data-i18n-placeholder="git.actionPlaceholder"
+                    title="Full git command — edit if needed, then run it with the ▶ button" data-i18n-title="git.inputTitle" /></span>
+                <button type="button" class="git-run-btn" title="Run Git command" data-i18n-title="git.runTitle" aria-label="Run Git command" data-i18n-aria-label="git.runTitle">▶</button>
             </div>
         </section>
 
         <section class="pane" id="pane-right" data-side="right">
             <div class="pane-toolbar">
-                <select class="drive" title="Select drive"></select>
-                <input class="path-input" type="text" spellcheck="false" title="Current path" />
-                <button class="btn-browse" title="Choose folder">…</button>
-                <button class="btn-up" title="Parent folder (Backspace)">↑</button>
-                <button class="btn-refresh" title="Refresh (Ctrl+R)">↻</button>
-                <input class="filter-input" type="text" spellcheck="false" placeholder="Filter" title="Filter the list" />
+                <select class="drive" title="Select drive" data-i18n-title="toolbar.selectDrive"></select>
+                <input class="path-input" type="text" spellcheck="false" title="Current path" data-i18n-title="toolbar.currentPath" />
+                <button class="btn-browse" title="Choose folder" data-i18n-title="toolbar.chooseFolder">…</button>
+                <button class="btn-up" title="Parent folder (Backspace)" data-i18n-title="toolbar.parentFolder">↑</button>
+                <button class="btn-refresh" title="Refresh (Ctrl+R)" data-i18n-title="toolbar.refresh">↻</button>
+                <input class="filter-input" type="text" spellcheck="false" placeholder="Filter" data-i18n-placeholder="toolbar.filterPlaceholder" title="Filter the list" data-i18n-title="toolbar.filterTitle" />
                 <span class="pane-remote-badge"></span>
             </div>
             <div class="list-header">
-                <div data-col="name">Name</div>
-                <div data-col="ext">Ext</div>
-                <div data-col="size" class="numeric">Size</div>
-                <div data-col="modified">Modified</div>
+                <div data-col="name" data-i18n="columns.name">Name</div>
+                <div data-col="ext" data-i18n="columns.ext">Ext</div>
+                <div data-col="size" class="numeric" data-i18n="columns.size">Size</div>
+                <div data-col="modified" data-i18n="columns.modified">Modified</div>
             </div>
             <div class="list-body">
                 <div class="list-spacer">
@@ -174,7 +178,7 @@
                     <span class="preview-name"></span>
                     <span class="preview-encoding hint"></span>
                     <span class="spacer"></span>
-                    <button class="secondary btn-show-list" title="Close the preview and show the file list">Show file list</button>
+                    <button class="secondary btn-show-list" title="Close the preview and show the file list" data-i18n-title="previewPanel.showFileListTitle" data-i18n="previewPanel.showFileList">Show file list</button>
                 </div>
                 <div class="preview-content"></div>
             </div>
@@ -184,48 +188,49 @@
                 <span class="file-count"></span>
             </div>
             <div class="clone-bar">
-                <select class="git-command-select" title="Git action">
-                    <option value="" selected>— Git action —</option>
-                    <option value="clone">Clone repository locally</option>
-                    <option value="init">Initialize new repository</option>
-                    <option value="remote-add">Add remote connection</option>
-                    <option value="status">Check status</option>
-                    <option value="status-s">Check compact status</option>
-                    <option value="checkout-b">Create and switch to new branch</option>
-                    <option value="branch-create">Create branch only</option>
-                    <option value="checkout">Switch to existing branch</option>
-                    <option value="branch-list">Show all branches</option>
-                    <option value="branch-v">Show branches with details</option>
-                    <option value="add-dot">Stage all changes</option>
-                    <option value="commit">Save changes (commit)</option>
-                    <option value="push">Upload changes (push)</option>
-                    <option value="push-u">Upload new branch for the first time</option>
-                    <option value="pull">Fetch and apply changes (pull)</option>
-                    <option value="fetch">Download changes only (fetch)</option>
-                    <option value="merge">Merge branch</option>
-                    <option value="branch-d">Delete local branch safely</option>
-                    <option value="branch-D">Force-delete local branch</option>
-                    <option value="push-delete">Delete remote branch on GitHub</option>
-                    <option value="log">Show commit history</option>
-                    <option value="log-oneline">Show compact history</option>
-                    <option value="diff">Show unstaged changes</option>
-                    <option value="stash">Stash changes</option>
-                    <option value="stash-pop">Restore stashed changes</option>
-                    <option value="stash-list">Show stashed changes</option>
-                    <option value="reset">Unstage changes (reset)</option>
-                    <option value="reset-hard">Discard all unstaged changes</option>
+                <select class="git-command-select" title="Git action" data-i18n-title="git.actionTitle">
+                    <option value="" selected data-i18n="git.selectAction">— Git action —</option>
+                    <option value="clone" data-i18n="git.action.clone">Clone repository locally</option>
+                    <option value="init" data-i18n="git.action.init">Initialize new repository</option>
+                    <option value="remote-add" data-i18n="git.action.remoteAdd">Add remote connection</option>
+                    <option value="status" data-i18n="git.action.status">Check status</option>
+                    <option value="status-s" data-i18n="git.action.statusS">Check compact status</option>
+                    <option value="checkout-b" data-i18n="git.action.checkoutB">Create and switch to new branch</option>
+                    <option value="branch-create" data-i18n="git.action.branchCreate">Create branch only</option>
+                    <option value="checkout" data-i18n="git.action.checkout">Switch to existing branch</option>
+                    <option value="branch-list" data-i18n="git.action.branchList">Show all branches</option>
+                    <option value="branch-v" data-i18n="git.action.branchV">Show branches with details</option>
+                    <option value="add-dot" data-i18n="git.action.addDot">Stage all changes</option>
+                    <option value="commit" data-i18n="git.action.commit">Save changes (commit)</option>
+                    <option value="push" data-i18n="git.action.push">Upload changes (push)</option>
+                    <option value="push-u" data-i18n="git.action.pushU">Upload new branch for the first time</option>
+                    <option value="pull" data-i18n="git.action.pull">Fetch and apply changes (pull)</option>
+                    <option value="fetch" data-i18n="git.action.fetch">Download changes only (fetch)</option>
+                    <option value="merge" data-i18n="git.action.merge">Merge branch</option>
+                    <option value="branch-d" data-i18n="git.action.branchD">Delete local branch safely</option>
+                    <option value="branch-D" data-i18n="git.action.branchBigD">Force-delete local branch</option>
+                    <option value="push-delete" data-i18n="git.action.pushDelete">Delete remote branch on GitHub</option>
+                    <option value="log" data-i18n="git.action.log">Show commit history</option>
+                    <option value="log-oneline" data-i18n="git.action.logOneline">Show compact history</option>
+                    <option value="diff" data-i18n="git.action.diff">Show unstaged changes</option>
+                    <option value="stash" data-i18n="git.action.stash">Stash changes</option>
+                    <option value="stash-pop" data-i18n="git.action.stashPop">Restore stashed changes</option>
+                    <option value="stash-list" data-i18n="git.action.stashList">Show stashed changes</option>
+                    <option value="reset" data-i18n="git.action.reset">Unstage changes (reset)</option>
+                    <option value="reset-hard" data-i18n="git.action.resetHard">Discard all unstaged changes</option>
                 </select>
                 <span class="git-input-wrap"><span class="git-input-highlight" aria-hidden="true"></span><input class="clone-input" type="text" spellcheck="false" autocomplete="off"
-                    placeholder="Select an action above, or type a git command…"
-                    title="Full git command — edit if needed, then run it with the ▶ button" /></span>
-                <button type="button" class="git-run-btn" title="Run Git command" aria-label="Run Git command">▶</button>
+                    placeholder="Select an action above, or type a git command…" data-i18n-placeholder="git.actionPlaceholder"
+                    title="Full git command — edit if needed, then run it with the ▶ button" data-i18n-title="git.inputTitle" /></span>
+                <button type="button" class="git-run-btn" title="Run Git command" data-i18n-title="git.runTitle" aria-label="Run Git command" data-i18n-aria-label="git.runTitle">▶</button>
             </div>
         </section>
     </main>
 
     <div id="statusbar">
-        <span class="status-text">Ready</span>
+        <span class="status-text" data-i18n="status.ready">Ready</span>
         <span class="status-extra"></span>
+        <select id="language-select" class="language-select" data-i18n-title="common.language" data-i18n-aria-label="common.language" title="Language" aria-label="Language"></select>
     </div>
 </div>
 

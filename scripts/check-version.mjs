@@ -32,7 +32,14 @@ const lockEntry = cargoLock.match(/name = "mkcommander"\s*\nversion = "([^"]+)"/
 check(lockEntry === stored, `Cargo.lock mkcommander version ${lockEntry} != ${stored}`);
 
 const menubar = read("src/js/menubar.js");
-check(menubar.includes(`MkCommander ${display}`), `menubar.js About text does not show MkCommander ${display}`);
+// The About body lives in the locale files (help.aboutBody with a
+// {version} placeholder), so accept either the literal text or the
+// version parameter passed to t() in menubar.js.
+check(
+    menubar.includes(`MkCommander ${display}`)
+        || menubar.includes(`{ version: "${stored}" }`),
+    `menubar.js About text does not show MkCommander ${display}`,
+);
 
 const mainJs = read("src/js/main.js");
 check(mainJs.includes(`setTitle("MkCommander v${stored}")`), `main.js setTitle does not contain MkCommander v${stored}`);

@@ -2,13 +2,35 @@
 
 ## Versioning rule
 
-Plain SemVer `X.Y.Z` (currently 3.7.8): versions are only bumped and
+Plain SemVer `X.Y.Z` (currently 3.7.9): versions are only bumped and
 released on explicit instruction — then the **patch** component increments
 by 1 (3.7.0 → 3.7.1 → 3.7.2 …); stored and displayed forms are identical.
 (Earlier entries 3.00–3.07 used a two-digit display scheme.) On each bump update
 `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package.json`
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
+
+## 3.7.9
+
+- JSON-based localization: all UI texts (menus, buttons, dialogs,
+  pop-ups, status messages and the 28 Git actions) moved into
+  `src/locales/en.json` (base/default) and `de.json` (full German
+  template), mirrored to the project-root `locales/` folder. Missing
+  keys or invalid files fall back to English. Language selector in the
+  status bar (bottom right) plus Help → Language submenu; the choice
+  persists in the settings. Additional languages can be dropped in as
+  JSON files and are discovered automatically.
+- Menu mnemonics are localized too: keyboard letters derive from the
+  underlined letter of the translated label, kept unique per menu,
+  including umlauts. The Language submenu is fully keyboard driven
+  (arrow keys move inside it, Right opens it from the Language entry,
+  mnemonic letters activate entries, edit actions are own focusable
+  rows); English stays the protected base (not editable, never
+  overridden by external files), other languages can be edited in the
+  default editor and reloaded in place.
+- Sync tooling: `scripts/sync-locales.mjs` and
+  `scripts/check-locales.mjs` plus a mandatory sync rule in AGENTS.md -
+  every new UI string must land in all language files.
 
 ## 3.7.8
 

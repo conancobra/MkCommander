@@ -20,74 +20,64 @@
 // may use one of them as its mnemonic, and each letter occurs at most once
 // per dropdown.
 import { invoke } from "./api.js";
+import { t, getAvailableLanguages, getLanguage } from "./i18n.js";
+import { escapeHtml } from "./util.js";
 import { isDialogOpen, openModal } from "./dialogs.js";
 import { toggleTerminal } from "./terminal.js";
 
 const SHORTCUT_ROWS = [
-    ["Alt+F10", "Open menu bar"],
-    ["Tab", "Switch active pane"],
-    ["F2", "Rename"],
-    ["F3", "Preview / close preview"],
-    ["F4", "Edit text file"],
-    ["F5", "Copy to other pane"],
-    ["F6", "Move to other pane"],
-    ["F7", "New folder"],
-    ["F8 / Delete", "Delete"],
-    ["Enter", "Open / enter folder"],
-    ["Backspace", "Parent folder"],
-    ["Space", "Mark and move down"],
-    ["Ctrl+A", "Select all"],
-    ["Ctrl+M", "Mark all visible"],
-    ["Ctrl+R", "Refresh active pane"],
-    ["Alt+F7", "Find files"],
-    ["Ctrl+F", "Connect to a saved profile"],
-    ["Ctrl+D", "Disconnect remote (when connected)"],
-    ["Alt+W", "Play/pause preview media"],
-    ["Arrow keys", "Navigate lists and open menus"],
-    ["PageUp / PageDown", "Page through the list"],
-    ["Home / End", "First / last entry"],
-    ["Escape", "Close menu, preview, terminal or dialog"],
+    ["Alt+F10", "shortcut.openMenuBar"],
+    ["Tab", "shortcut.switchPane"],
+    ["F2", "shortcut.rename"],
+    ["F3", "shortcut.previewToggle"],
+    ["F4", "shortcut.editText"],
+    ["F5", "shortcut.copyPane"],
+    ["F6", "shortcut.movePane"],
+    ["F7", "shortcut.newFolder"],
+    ["F8 / Delete", "shortcut.delete"],
+    ["Enter", "shortcut.openEnter"],
+    ["Backspace", "shortcut.parentFolder"],
+    ["Space", "shortcut.markMoveDown"],
+    ["Ctrl+A", "shortcut.selectAll"],
+    ["Ctrl+M", "shortcut.markAllVisible"],
+    ["Ctrl+R", "shortcut.refreshPane"],
+    ["Alt+F7", "shortcut.findFiles"],
+    ["Ctrl+F", "shortcut.connectProfile"],
+    ["Ctrl+D", "shortcut.disconnectRemote"],
+    ["Alt+W", "shortcut.playPause"],
+    ["Arrow keys", "shortcut.navigate"],
+    ["PageUp / PageDown", "shortcut.pageThrough"],
+    ["Home / End", "shortcut.firstLast"],
+    ["Escape", "shortcut.escapeClose"],
 ];
 
 function showShortcuts() {
     const rows = SHORTCUT_ROWS
-        .map(([keys, action]) => `<tr><td>${keys}</td><td>${action}</td></tr>`)
+        .map(([keys, action]) => `<tr><td>${keys}</td><td>${t(action)}</td></tr>`)
         .join("");
     openModal({
-        title: "Keyboard shortcuts",
+        title: t("help.shortcutsTitle"),
         width: "min(640px, 92vw)",
-        body: `<table class="grid-table"><thead><tr><th>Keys</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>
-            <p class="hint">Menus: Alt+F10 opens the menu bar. Arrow keys move between menus and items,
-            Enter runs a command, and the underlined letter jumps straight to a menu or item.</p>`,
+        body: `<table class="grid-table"><thead><tr><th>${t("help.keysHeader")}</th><th>${t("help.actionHeader")}</th></tr></thead><tbody>${rows}</tbody></table>
+            <p class="hint">${t("help.shortcutsHint")}</p>`,
         buttons: [{ label: "Close", value: true, primary: true, cancel: true }],
     });
 }
 
 function showAbout() {
     openModal({
-        title: "About MkCommander",
+        title: t("help.aboutTitle"),
         width: "min(560px, 92vw)",
-        body: `<p><strong>MkCommander 3.7.8</strong> — native dual-pane file manager for Windows 10/11
-            (Rust + Tauri 2, no Java runtime, no Electron).</p>
-            <p>Features: local, FTP/FTPS/SFTP and archive panels; F3 preview (text, image, PDF,
-            audio/video); F4 editor; multi-rename; find; compare and synchronize; ZIP/7z archives.</p>
-            <p>Integrations: <strong>Mise packages</strong> (Tools menu) for global tool management with
-            live search and automatic installation, an <strong>integrated terminal</strong> (Tools menu,
-            opens in the active pane), and a per-pane <strong>Git bar</strong> (clone, fetch, pull, push,
-            remotes and ls-remote) below each file list.</p>
-            <p>Settings live in %APPDATA%\\MkCommander\\settings.json; passwords are DPAPI-encrypted.
-            Source: https://github.com/conancobra/MkCommander</p>`,
+        body: t("help.aboutBody", { version: "3.7.9" }),
         buttons: [{ label: "Close", value: true, primary: true, cancel: true }],
     });
 }
 
 function showDeveloper() {
     openModal({
-        title: "Developer",
+        title: t("help.developerTitle"),
         width: "min(480px, 92vw)",
-        body: `<p><strong>Murat Kartal</strong></p>
-            <p>E-Mail: <a class="developer-link" href="mailto:cityconpany@googlemail.com" data-external>cityconpany@googlemail.com</a></p>
-            <p>Website: <a class="developer-link" href="http://muratti.bplaced.net" data-external>http://muratti.bplaced.net</a></p>`,
+        body: t("help.developerBody"),
         buttons: [{ label: "Close", value: true, primary: true, cancel: true }],
         onMount(dialog) {
             // Open externally instead of navigating the app window itself.
@@ -153,7 +143,38 @@ export function initMenuBar(app) {
     const dropdownOf = (menuEl) => menuEl.querySelector(".menu-dropdown");
     const itemsOf = (menuEl) => Array.from(menuEl.querySelectorAll(".menu-item:not(.hidden)"));
 
+    // Localized mnemonics: the underlined letter of the currently visible
+    // (translated) label becomes the keyboard letter for that entry.
+    // Duplicates within one menu (or among the top-level titles) are
+    // reassigned to the next unused letter found in the label, so letter
+    // navigation stays unambiguous in every language.
+    function syncMnemonics() {
+        const letterOf = (labelEl) => labelEl.querySelector("u")?.textContent?.trim().toLowerCase() || "";
+        const applyTo = (elements) => {
+            const used = new Set();
+            for (const element of elements) {
+                const labelEl = element.classList.contains("menu-top")
+                    ? element
+                    : element.querySelector(".menu-label") || element;
+                let letter = letterOf(labelEl);
+                const text = labelEl.textContent || "";
+                if (!/^[a-zäöüß]$/.test(letter) || used.has(letter)) {
+                    letter = [...text.toLowerCase()].find(
+                        (character) => /^[a-zäöüß]$/.test(character) && !used.has(character),
+                    ) || letter;
+                }
+                if (/^[a-zäöüß]$/.test(letter)) {
+                    element.dataset.mnemonic = letter;
+                    used.add(letter);
+                }
+            }
+        };
+        applyTo(Array.from(bar.querySelectorAll(".menu-top")));
+        for (const menuEl of menus) applyTo(itemsOf(menuEl));
+    }
+
     function syncMenuState() {
+        syncMnemonics();
         const disconnect = bar.querySelector('[data-action="disconnect"]');
         disconnect?.classList.toggle("hidden", !app.remotePane());
         const bgTransfer = bar.querySelector('[data-action="bg-transfer"]');
@@ -176,6 +197,7 @@ export function initMenuBar(app) {
 
     function closeMenu(refocusTop = false) {
         if (!openMenuEl) return;
+        setLanguageSubmenuOpen(false);
         dropdownOf(openMenuEl).hidden = true;
         topButtonOf(openMenuEl).setAttribute("aria-expanded", "false");
         const top = topButtonOf(openMenuEl);
@@ -197,10 +219,148 @@ export function initMenuBar(app) {
     }
 
     function activateItem(item) {
+        // The Language entry toggles its submenu instead of closing.
+        if (item.dataset.action === "language") {
+            toggleLanguageSubmenu();
+            return;
+        }
         const action = actions[item.dataset.action];
         closeMenu(false);
         action?.();
     }
+
+    const languageSubmenu = bar.querySelector("#language-submenu");
+    const languageItem = bar.querySelector('[data-action="language"]');
+    let languageSubmenuOpen = false;
+    let submenuIndex = -1;
+
+    function languageLabel(name) {
+        if (name === "en") return "English";
+        if (name === "de") return "Deutsch";
+        return name;
+    }
+
+    // One submenu row with a unique mnemonic letter: preferred is the
+    // <u>-marked letter of the (translated) label, otherwise the next
+    // unused letter of the plain text is underlined instead.
+    function submenuRowHtml({ attrs, check, textHtml, plainText, used }) {
+        let html = textHtml;
+        let letter = /<u>(.*?)<\/u>/.exec(html)?.[1]?.trim().toLowerCase() || "";
+        if (!/^[a-zäöüß]$/.test(letter) || used.has(letter)) {
+            const at = [...plainText].findIndex(
+                (character) => /^[a-zäöüß]$/.test(character.toLowerCase()) && !used.has(character.toLowerCase()),
+            );
+            if (at >= 0) {
+                letter = plainText[at].toLowerCase();
+                html = `${escapeHtml(plainText.slice(0, at))}<u>${escapeHtml(plainText[at])}</u>${escapeHtml(plainText.slice(at + 1))}`;
+            }
+        }
+        if (letter) used.add(letter);
+        return `<div class="menu-submenu-row" ${attrs} data-mnemonic="${escapeHtml(letter)}" role="menuitem" tabindex="-1"><span class="lang-check">${check}</span><span class="lang-name">${html}</span></div>`;
+    }
+
+    function buildLanguageSubmenu() {
+        if (!languageSubmenu) return;
+        const active = getLanguage();
+        const used = new Set();
+        const parts = [];
+        for (const name of getAvailableLanguages()) {
+            const label = languageLabel(name);
+            parts.push(submenuRowHtml({
+                attrs: `data-lang="${escapeHtml(name)}"${name === active ? ' data-active="true"' : ""}`,
+                check: name === active ? "✓" : "",
+                textHtml: escapeHtml(label),
+                plainText: label,
+                used,
+            }));
+            if (name !== "en") {
+                const editHtml = t("menu.editLanguage", { language: label });
+                parts.push(submenuRowHtml({
+                    attrs: `data-edit="${escapeHtml(name)}"`,
+                    check: "✎",
+                    textHtml: editHtml,
+                    plainText: editHtml.replace(/<\/?u>/g, ""),
+                    used,
+                }));
+            }
+        }
+        const reloadHtml = t("menu.reloadLanguage");
+        parts.push(submenuRowHtml({
+            attrs: `data-reload="true"`,
+            check: "",
+            textHtml: reloadHtml,
+            plainText: reloadHtml.replace(/<\/?u>/g, ""),
+            used,
+        }));
+        languageSubmenu.innerHTML = parts.join("");
+    }
+
+    function submenuRows() {
+        return Array.from(languageSubmenu?.querySelectorAll(".menu-submenu-row") || []);
+    }
+
+    function focusSubmenuRow(index) {
+        const rows = submenuRows();
+        if (!rows.length) return;
+        submenuIndex = ((index % rows.length) + rows.length) % rows.length;
+        rows.forEach((row, rowIndex) => row.classList.toggle("highlighted", rowIndex === submenuIndex));
+        rows[submenuIndex].focus({ preventScroll: true });
+    }
+
+    function setLanguageSubmenuOpen(open, focusFirst = false) {
+        languageSubmenuOpen = open;
+        if (!languageSubmenu) return;
+        if (open) {
+            buildLanguageSubmenu();
+            languageSubmenu.classList.remove("hidden");
+            if (focusFirst) focusSubmenuRow(0);
+        } else {
+            languageSubmenu.classList.add("hidden");
+            submenuIndex = -1;
+            submenuRows().forEach((row) => row.classList.remove("highlighted"));
+        }
+    }
+
+    function toggleLanguageSubmenu() {
+        setLanguageSubmenuOpen(!languageSubmenuOpen, !languageSubmenuOpen);
+    }
+
+    async function openLocaleEditor(name) {
+        let content = null;
+        try {
+            const response = await fetch(`locales/${name}.json`);
+            if (response.ok) content = await response.text();
+        } catch {
+            /* backend falls back to a user-created file next to the exe */
+        }
+        await invoke("open_locale_editor", { name, content }).catch((error) => {
+            app.setStatus(String(error?.message || error), true);
+        });
+    }
+
+    async function activateSubmenuRow(row) {
+        if (!row) return;
+        if (row.dataset.edit) {
+            await openLocaleEditor(row.dataset.edit);
+            buildLanguageSubmenu();
+            focusSubmenuRow(submenuIndex);
+            return;
+        }
+        if (row.dataset.reload) {
+            await app.applyLanguage(getLanguage(), { silent: true }).catch(() => {});
+            buildLanguageSubmenu();
+            focusSubmenuRow(submenuIndex);
+            return;
+        }
+        const name = row.dataset.lang;
+        closeMenu(false);
+        await app.applyLanguage(name).catch(() => {});
+    }
+
+    languageSubmenu?.addEventListener("click", (event) => {
+        const row = event.target.closest("[data-lang],[data-edit],[data-reload]");
+        if (row) activateSubmenuRow(row);
+    });
 
     for (const menuEl of menus) {
         const top = topButtonOf(menuEl);
@@ -220,6 +380,11 @@ export function initMenuBar(app) {
                 if (openMenuEl !== menuEl) return;
                 const index = itemsOf(menuEl).indexOf(item);
                 if (index >= 0) setHighlight(menuEl, index);
+                if (item.dataset.action === "language") {
+                    setLanguageSubmenuOpen(true);
+                } else if (languageSubmenuOpen) {
+                    setLanguageSubmenuOpen(false);
+                }
             });
         }
     }
@@ -261,6 +426,42 @@ export function initMenuBar(app) {
             return;
         }
 
+        // Language submenu takes over navigation while it is open: arrows
+        // move inside it (not in the parent Help menu), Enter/Space and
+        // mnemonic letters activate the focused entry, Left/Escape go
+        // back to the "Language" item without closing the Help menu.
+        if (languageSubmenuOpen) {
+            const rows = submenuRows();
+            const inSubmenu = languageSubmenu?.contains(document.activeElement);
+            const onLanguageItem = document.activeElement === languageItem;
+            const stopSub = () => { event.preventDefault(); event.stopPropagation(); };
+            if (key === "Escape" || key === "ArrowLeft") {
+                stopSub();
+                setLanguageSubmenuOpen(false);
+                languageItem?.focus({ preventScroll: true });
+                return;
+            }
+            if ((key === "ArrowDown" || key === "ArrowUp") && (inSubmenu || onLanguageItem)) {
+                stopSub();
+                const direction = key === "ArrowDown" ? 1 : -1;
+                focusSubmenuRow(submenuIndex < 0 ? (direction > 0 ? 0 : rows.length - 1) : submenuIndex + direction);
+                return;
+            }
+            if (inSubmenu && (key === "Enter" || key === " ")) {
+                stopSub();
+                activateSubmenuRow(rows[submenuIndex]);
+                return;
+            }
+            if (inSubmenu && key.length === 1 && /[a-zäöüß]/i.test(key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                const row = rows.find((entry) => entry.dataset.mnemonic === key.toLowerCase());
+                if (row) {
+                    stopSub();
+                    activateSubmenuRow(row);
+                    return;
+                }
+            }
+        }
+
         const target = event.target;
         const typing = target instanceof HTMLElement
             && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT");
@@ -287,6 +488,13 @@ export function initMenuBar(app) {
             closeMenu(true);
         } else if (key === "ArrowRight" || key === "ArrowLeft") {
             stop();
+            // Right on the highlighted "Language" entry opens its submenu
+            // and moves focus straight into it.
+            if (key === "ArrowRight" && highlightedIndex >= 0
+                && items[highlightedIndex]?.dataset.action === "language") {
+                setLanguageSubmenuOpen(true, true);
+                return;
+            }
             const direction = key === "ArrowRight" ? 1 : -1;
             const next = menus[(topIndex + direction + menus.length) % menus.length];
             openMenu(next, false);
@@ -307,7 +515,7 @@ export function initMenuBar(app) {
             stop();
             if (highlightedIndex >= 0 && items[highlightedIndex]) activateItem(items[highlightedIndex]);
             else openMenu(openMenuEl, true);
-        } else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        } else if (key.length === 1 && /[a-zäöüß]/i.test(key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
             const letter = key.toLowerCase();
             const item = items.find((entry) => entry.dataset.mnemonic === letter);
             stop();

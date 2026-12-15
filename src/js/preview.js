@@ -1,5 +1,6 @@
 // Preview rendering: text, images, PDF, audio and video.
 import { convertFileSrc, invoke } from "./api.js";
+import { t } from "./i18n.js";
 import { escapeHtml, previewKindForName } from "./util.js";
 
 export class PreviewController {
@@ -89,7 +90,7 @@ export class PreviewController {
                 this.close();
                 return;
             }
-            this.showUnsupported(path, name, "No preview is available for this file type.");
+            this.showUnsupported(path, name, t("preview.noPreview"));
             return;
         }
 
@@ -106,18 +107,18 @@ export class PreviewController {
             } else if (kind === "video") {
                 this.showMedia("video", path, name);
             } else {
-                this.showUnsupported(path, name, "No preview is available for this file type.");
+                this.showUnsupported(path, name, t("preview.noPreview"));
             }
         } catch (error) {
             if (token === this.renderToken) {
-                this.showUnsupported(path, name, `Preview failed: ${error}`);
+                this.showUnsupported(path, name, t("preview.failed", { error }));
             }
         }
     }
 
     async showText(path) {
         const preview = await invoke("read_text_preview", { path });
-        this.encodingElement.textContent = preview.encoding + (preview.truncated ? " · truncated" : "");
+        this.encodingElement.textContent = preview.encoding + (preview.truncated ? t("preview.truncatedSuffix") : "");
         const pre = document.createElement("pre");
         pre.textContent = preview.content;
         this.content.innerHTML = "";
@@ -129,7 +130,7 @@ export class PreviewController {
         image.src = convertFileSrc(path);
         image.alt = name;
         image.addEventListener("error", () => {
-            this.showUnsupported(path, name, "The image could not be decoded.");
+            this.showUnsupported(path, name, t("preview.imageDecodeFailed"));
         });
         this.content.innerHTML = "";
         this.content.appendChild(image);
@@ -145,7 +146,7 @@ export class PreviewController {
             this.showUnsupported(
                 path,
                 name,
-                "This media format is not supported by the embedded player. Use the system player instead.",
+                t("preview.mediaUnsupported"),
             );
         });
         this.media = media;
@@ -160,11 +161,11 @@ export class PreviewController {
         this.content.innerHTML = `
             <div class="preview-note">
                 <p>${escapeHtml(message)}</p>
-                <button class="secondary btn-open-default">Open with default application</button>
+                <button class="secondary btn-open-default">${t("preview.openWithDefault")}</button>
             </div>`;
         this.content.querySelector(".btn-open-default")?.addEventListener("click", () => {
             invoke("open_default", { path }).catch((error) => {
-                this.pane.app?.setStatus(`Could not open file: ${error}`, true);
+                this.pane.app?.setStatus(t("preview.couldNotOpen", { error }), true);
             });
         });
         this.nameElement.textContent = name;
@@ -176,9 +177,9 @@ export class PreviewController {
         const url = convertFileSrc(path);
         this.content.innerHTML = `
             <div class="pdf-bar">
-                <button class="secondary btn-pdf-prev" title="Previous page">◀</button>
-                <span class="pdf-page-label">Page 1</span>
-                <button class="secondary btn-pdf-next" title="Next page">▶</button>
+                <button class="secondary btn-pdf-prev" title="${t("preview.previousPage")}">◀</button>
+                <span class="pdf-page-label">${t("preview.pageOf", { page: 1, total: "?" })}</span>
+                <button class="secondary btn-pdf-next" title="${t("preview.nextPage")}">▶</button>
                 <span class="spacer" style="flex:1"></span>
                 <span class="hint pdf-zoom-label"></span>
             </div>
@@ -209,7 +210,7 @@ export class PreviewController {
             const context = canvas.getContext("2d");
             context.setTransform(ratio, 0, 0, ratio, 0, 0);
             await page.render({ canvasContext: context, viewport, transform: [ratio, 0, 0, ratio, 0, 0] }).promise;
-            label.textContent = `Page ${this.pdfPage} / ${this.pdfDocument.numPages}`;
+            label.textContent = t("preview.pageOf", { page: this.pdfPage, total: this.pdfDocument.numPages });
         };
         await render();
         this.content.querySelector(".btn-pdf-prev").addEventListener("click", async () => {

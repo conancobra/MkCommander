@@ -1,6 +1,7 @@
 // mise package manager dialog: live package search, action shortcuts, and a
 // streaming output console. The Rust side owns all process execution.
 import { invoke, listen } from "./api.js";
+import { t } from "./i18n.js";
 import { openModal, showConfirm } from "./dialogs.js";
 import { createConsole } from "./terminal.js";
 import { debounce, escapeHtml } from "./util.js";
@@ -23,49 +24,51 @@ const state = {
     console: null,
 };
 
-const BODY_HTML = `
+function bodyHtml() {
+    return `
 <div class="mise-dialog">
     <div class="mise-statusbar">
-        <span id="mise-version" class="mise-version">Checking mise…</span>
+        <span id="mise-version" class="mise-version">${t("mise.checking")}</span>
         <span class="spacer"></span>
-        <span class="mise-hint">Enter installs globally · Esc closes</span>
+        <span class="mise-hint">${t("mise.hint")}</span>
     </div>
     <div id="mise-missing" class="mise-missing hidden">
-        <p><strong>mise is not installed.</strong></p>
-        <p id="mise-missing-text">MkCommander can install it automatically with winget or the official mise installer.</p>
+        <p><strong>${t("mise.missingTitle")}</strong></p>
+        <p id="mise-missing-text">${t("mise.missingText")}</p>
         <div class="mise-missing-actions">
-            <button type="button" id="mise-install" class="primary">Install mise now</button>
-            <button type="button" id="mise-site" class="secondary">Open ${INSTALL_URL}</button>
+            <button type="button" id="mise-install" class="primary">${t("mise.installNow")}</button>
+            <button type="button" id="mise-site" class="secondary">${t("mise.openSite", { url: INSTALL_URL })}</button>
         </div>
     </div>
     <div id="mise-main" class="mise-main">
         <div class="mise-search-row">
             <input id="mise-search" type="search" spellcheck="false" autocomplete="off"
-                placeholder="Search packages (node, python, ripgrep, …)" autofocus />
-            <span id="mise-count" class="mise-count">Loading…</span>
+                placeholder="${t("mise.searchPlaceholder")}" autofocus />
+            <span id="mise-count" class="mise-count">${t("mise.loading")}</span>
         </div>
-        <div id="mise-packages" class="mise-packages" role="listbox" aria-label="mise packages" tabindex="0"></div>
+        <div id="mise-packages" class="mise-packages" role="listbox" aria-label="${t("mise.packagesAria")}" tabindex="0"></div>
         <div id="mise-actions" class="mise-actions">
-            <button type="button" class="primary" data-mise-command="use">Use globally</button>
-            <button type="button" data-mise-command="upgrade">Upgrade all</button>
-            <button type="button" data-mise-command="install">Install configured</button>
-            <button type="button" data-mise-command="outdated">Outdated</button>
-            <button type="button" data-mise-command="ls">Installed</button>
-            <button type="button" data-mise-command="doctor">Doctor</button>
-            <button type="button" data-mise-command="self-update">Update mise</button>
-            <button type="button" data-mise-command="prune">Prune</button>
-            <button type="button" data-mise-command="cache-clear">Clear cache</button>
+            <button type="button" class="primary" data-mise-command="use">${t("mise.actionUse")}</button>
+            <button type="button" data-mise-command="upgrade">${t("mise.actionUpgrade")}</button>
+            <button type="button" data-mise-command="install">${t("mise.actionInstall")}</button>
+            <button type="button" data-mise-command="outdated">${t("mise.actionOutdated")}</button>
+            <button type="button" data-mise-command="ls">${t("mise.actionInstalled")}</button>
+            <button type="button" data-mise-command="doctor">${t("mise.actionDoctor")}</button>
+            <button type="button" data-mise-command="self-update">${t("mise.actionSelfUpdate")}</button>
+            <button type="button" data-mise-command="prune">${t("mise.actionPrune")}</button>
+            <button type="button" data-mise-command="cache-clear">${t("mise.actionCacheClear")}</button>
         </div>
     </div>
     <div class="mise-output-header">
-        <span>Output</span>
+        <span>${t("mise.outputLabel")}</span>
         <span class="spacer"></span>
         <span id="mise-running-label" class="mise-running hidden"></span>
-        <button type="button" id="mise-cancel" class="secondary hidden">Cancel</button>
-        <button type="button" id="mise-clear" class="secondary">Clear</button>
+        <button type="button" id="mise-cancel" class="secondary hidden">${t("mise.cancelButton")}</button>
+        <button type="button" id="mise-clear" class="secondary">${t("mise.clearButton")}</button>
     </div>
-    <pre id="mise-output" class="mise-output" aria-live="polite" aria-label="mise output"></pre>
+    <pre id="mise-output" class="mise-output" aria-live="polite" aria-label="${t("mise.outputAria")}"></pre>
 </div>`;
+}
 
 function errorText(error) {
     if (typeof error === "string") return error;
@@ -98,11 +101,11 @@ function setStatusText(text, kind = "") {
 function renderStatus() {
     if (!state.el) return;
     if (state.status?.installed) {
-        const version = state.status.version || "version unknown";
-        setStatusText(`mise ${version} · ${state.status.path || ""}`, "installed");
+        const version = state.status.version || t("mise.versionUnknown");
+        setStatusText(t("mise.versionLine", { version, path: state.status.path || "" }), "installed");
         state.el.version.title = state.status.path || "";
     } else {
-        setStatusText("mise is not installed", "missing");
+        setStatusText(t("mise.notInstalled"), "missing");
         state.el.version.title = INSTALL_URL;
     }
 }
@@ -198,8 +201,8 @@ function renderPackages(result) {
     const query = state.query.trim();
     if (!result.packages.length) {
         const message = query
-            ? `No packages found for “${escapeHtml(query)}”. Press Enter to try installing it.`
-            : "No packages found.";
+            ? t("mise.noPackagesForQuery", { query: escapeHtml(query) })
+            : t("mise.noPackages");
         state.el.list.innerHTML = `<div class="mise-empty">${message}</div>`;
         state.selected = -1;
     } else {
@@ -215,9 +218,9 @@ function renderPackages(result) {
         if (query) selectPackage(0);
     }
     if (result.truncated) {
-        state.el.count.textContent = `${result.packages.length} of ${result.total} packages`;
+        state.el.count.textContent = t("mise.packagesOf", { shown: result.packages.length, total: result.total });
     } else {
-        state.el.count.textContent = `${result.total} package${result.total === 1 ? "" : "s"}`;
+        state.el.count.textContent = t(result.total === 1 ? "mise.packagesTotalOne" : "mise.packagesTotalOther", { count: result.total });
     }
 }
 
@@ -225,7 +228,7 @@ async function loadPackages(query) {
     if (!state.el) return;
     const seq = ++state.searchSeq;
     state.query = query;
-    state.el.count.textContent = "Searching…";
+    state.el.count.textContent = t("mise.searching");
     try {
         const result = await invoke("mise_search", { query });
         if (seq !== state.searchSeq || !state.el) return;
@@ -236,7 +239,7 @@ async function loadPackages(query) {
         state.packages = [];
         state.selected = -1;
         state.el.list.innerHTML = `<div class="mise-empty error">${escapeHtml(errorText(error))}</div>`;
-        state.el.count.textContent = "Search failed";
+        state.el.count.textContent = t("mise.searchFailed");
     }
 }
 
@@ -251,7 +254,7 @@ async function refreshStatus(reloadPackages) {
             hideMissing();
             if (reloadPackages) await loadPackages("");
         } else {
-            showMissing("mise was not found. MkCommander can install it automatically with winget or the official mise installer.");
+            showMissing(t("mise.missingLong"));
             if (reloadPackages && !state.autoInstallTried) {
                 state.autoInstallTried = true;
                 await installMise();
@@ -259,21 +262,21 @@ async function refreshStatus(reloadPackages) {
         }
     } catch (error) {
         if (!state.el) return;
-        setStatusText(`mise status check failed: ${errorText(error)}`, "missing");
+        setStatusText(t("mise.statusCheckFailed", { error: errorText(error) }), "missing");
     }
 }
 
 async function runJob(args, label) {
     if (!state.status?.installed) {
-        appendLine("mise is not installed.", "error");
+        appendLine(t("mise.notInstalledShort"), "error");
         return null;
     }
     const id = startJob(label);
     if (!id) {
-        appendLine("A mise command is already running.", "warn");
+        appendLine(t("mise.alreadyRunning"), "warn");
         return null;
     }
-    appendLine(`$ ${label}`, "command");
+    appendLine(t("mise.commandLabel", { label }), "command");
     let result = null;
     try {
         result = await invoke("mise_run", { jobId: id, args });
@@ -283,12 +286,12 @@ async function runJob(args, label) {
         finishJob();
     }
     if (result) {
-        if (result.cancelled) appendLine("Cancelled.", "warn");
-        else if (result.timedOut) appendLine("The command timed out.", "error");
-        else if (result.success) appendLine(`✓ ${label} completed.`, "ok");
+        if (result.cancelled) appendLine(t("mise.cancelled"), "warn");
+        else if (result.timedOut) appendLine(t("mise.timedOut"), "error");
+        else if (result.success) appendLine(t("mise.completedLine", { label }), "ok");
         else {
-            const code = result.exitCode === null || result.exitCode === undefined ? "" : ` (exit code ${result.exitCode})`;
-            appendLine(`✗ ${label} failed${code}.`, "error");
+            const code = result.exitCode === null || result.exitCode === undefined ? "" : t("mise.exitCodeSuffix", { code: result.exitCode });
+            appendLine(t("mise.failedLine", { label, detail: code }), "error");
         }
     }
     await refreshStatus(false);
@@ -298,11 +301,11 @@ async function runJob(args, label) {
 async function runUse(name) {
     const value = String(name || "").trim();
     if (!value) {
-        appendLine("Select a package or type a package name first.", "warn");
+        appendLine(t("mise.selectPackageFirst"), "warn");
         return;
     }
     if (/\s/.test(value) || value.startsWith("-")) {
-        appendLine("That is not a valid mise package name.", "error");
+        appendLine(t("mise.invalidPackageName"), "error");
         return;
     }
     await runJob(["use", "--yes", "-g", value], `mise use -g ${value}`);
@@ -316,15 +319,15 @@ function installSelectedOrQuery() {
     }
     const query = state.el?.search.value.trim() || "";
     if (query) runUse(query);
-    else appendLine("Select a package or type a package name first.", "warn");
+    else appendLine(t("mise.selectPackageFirst"), "warn");
 }
 
 async function installMise() {
     if (state.running) return;
-    const jobId = startJob("Installing mise");
+    const jobId = startJob(t("mise.installing"));
     if (!jobId) return;
     clearOutput();
-    appendLine("$ Installing mise (winget, then the official installer)", "command");
+    appendLine(t("mise.installingLine"), "command");
     let outcome;
     try {
         outcome = await invoke("mise_install", { jobId });
@@ -338,13 +341,13 @@ async function installMise() {
         state.status = outcome.status;
         renderStatus();
         hideMissing();
-        appendLine("✓ mise is installed. Loading packages…", "ok");
+        appendLine(t("mise.installedLoading"), "ok");
         await loadPackages("");
     } else {
         if (outcome?.status) state.status = outcome.status;
         renderStatus();
-        showMissing(outcome?.message || `Automatic installation failed. Install mise from ${INSTALL_URL}.`);
-        appendLine(`✗ ${outcome?.message || "mise installation failed."}`, "error");
+        showMissing(outcome?.message || t("mise.autoInstallFailed", { url: INSTALL_URL }));
+        appendLine(`✗ ${outcome?.message || t("mise.installFailed")}`, "error");
     }
     updateRunningUi();
 }
@@ -352,7 +355,7 @@ async function installMise() {
 async function cancelRunning() {
     if (!state.running) return;
     const jobId = state.running.id;
-    appendLine("Cancelling…", "warn");
+    appendLine(t("mise.cancelling"), "warn");
     try {
         await invoke("mise_cancel", { jobId });
     } catch (error) {
@@ -403,16 +406,16 @@ function handleAction(command) {
             confirmAndRun(
                 ["prune"],
                 "mise prune",
-                "Prune unused tools",
-                "mise will delete tool versions that no config or tracked stub uses. Continue?",
+                t("mise.pruneTitle"),
+                t("mise.pruneMessage"),
             );
             break;
         case "cache-clear":
             confirmAndRun(
                 ["cache", "clear"],
                 "mise cache clear",
-                "Clear mise cache",
-                "Delete mise's download and cache data? Installed tools are kept.",
+                t("mise.cacheClearTitle"),
+                t("mise.cacheClearMessage"),
             );
             break;
         default:
@@ -510,7 +513,7 @@ function setup(dialog, finish, body) {
     // untouched; size is clamped to the viewport with sensible minima.
     const resizeHandle = document.createElement("div");
     resizeHandle.className = "mise-resize-handle";
-    resizeHandle.title = "Resize window";
+    resizeHandle.title = t("mise.resizeTitle");
     dialog.appendChild(resizeHandle);
     resizeHandle.addEventListener("pointerdown", (event) => {
         event.preventDefault();
@@ -543,9 +546,9 @@ function setup(dialog, finish, body) {
     footer.querySelector('[data-value="close"]')?.addEventListener("click", async () => {
         if (state.running) {
             const confirmed = await showConfirm(
-                "Close mise",
-                "A mise command is still running. Cancel it and close the window?",
-                { okLabel: "Cancel command and close", danger: true },
+                t("mise.closeTitle"),
+                t("mise.stillRunningMessage"),
+                { okLabel: t("mise.cancelAndClose"), danger: true },
             );
             if (!confirmed) return;
             await cancelRunning();
@@ -568,7 +571,7 @@ function setup(dialog, finish, body) {
         state.status = null;
     });
 
-    appendLine("Ready.", "dim");
+    appendLine(t("mise.ready"), "dim");
     refreshStatus(true);
 }
 
@@ -579,14 +582,14 @@ export async function openMiseDialog() {
     }
     await ensureListener();
     return openModal({
-        title: "mise — Global Tool Manager",
+        title: t("mise.dialogTitle"),
         className: "mise-modal",
         width: "min(1040px, 96vw)",
-        body: BODY_HTML,
+        body: bodyHtml(),
         buttons: [
             { label: INSTALL_URL, value: "site", secondary: true, keepOpen: true, mnemonic: "m" },
             { spacer: true },
-            { label: "Close", value: "close", cancel: true, keepOpen: true, mnemonic: "c" },
+            { label: t("common.close"), value: "close", cancel: true, keepOpen: true, mnemonic: "c" },
         ],
         onMount(dialog, finish, body) {
             setup(dialog, finish, body);

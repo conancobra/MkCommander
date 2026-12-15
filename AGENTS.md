@@ -35,16 +35,16 @@ Run commands from the project root (the directory containing `package.json`).
 Outputs:
 
 - `src-tauri/target/release/mkcommander.exe` (and Tauri launcher)
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.8_x64-setup.exe`
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.8_x64_en-US.msi`
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.9_x64-setup.exe`
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.9_x64_en-US.msi`
 - MSIX (Store) package via `scripts/build-msix.ps1` from the release EXE
   (not part of `npm run build`; identity `ConanCobra.MkCommander`,
   publisher `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`)
 
-Versioning: plain SemVer `X.Y.Z` (currently **3.7.8**). **Do not bump
+Versioning: plain SemVer `X.Y.Z` (currently **3.7.9**). **Do not bump
 versions or create releases/tags on routine changes — only when the user
 explicitly asks for it.** When asked, increment the **patch** component
-by 1 (3.7.7 → 3.7.8 → 3.7.9 …), never the minor component for routine
+by 1 (3.7.8 → 3.7.9 → 3.7.10 …), never the minor component for routine
 changes. On each version bump
 update `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` (version and
 window `title`), `package.json` (and the lockfile root entries), the About
@@ -101,6 +101,16 @@ Backend (`src-tauri/src/`):
 ### UI
 
 - All user-visible strings must be English.
+- **Localization sync rule (mandatory):** No new hardcoded UI text in
+  code. Every new/changed user-visible string is a key in
+  `src/locales/en.json` (the base language) AND in every other language
+  file in `src/locales/` (currently `de.json`) plus the project-root
+  `locales/` copies. Code accesses strings only via `t("key", params)`
+  (`src/js/i18n.js`) or `data-i18n*` attributes. After touching locales,
+  run `node scripts/sync-locales.mjs` (copies `src/locales/` → `locales/`)
+  and `node scripts/check-locales.mjs` (key parity + copy sync) before
+  finishing. Missing keys fall back to English at runtime, but a change
+  is not done until all shipped language files carry the key.
 - Keep the column header `Ext` (not `Extension`).
 - Keep the classic dual-pane layout and the dark frame / yellow-button style.
 - Every `openModal()` call creates its own `<dialog>`; keep nested dialogs

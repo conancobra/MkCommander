@@ -1,5 +1,6 @@
 // Dual-pane file list: local, remote and archive browsing.
 import { invoke } from "./api.js";
+import { t } from "./i18n.js";
 import { openModal } from "./dialogs.js";
 import { PreviewController } from "./preview.js";
 import {
@@ -24,34 +25,34 @@ const ROW_HEIGHT = 23;
 // ---------------------------------------------------------------------------
 
 const GIT_ACTIONS = [
-    { id: "clone", label: "Clone repository locally", template: "git clone Link" },
-    { id: "init", label: "Initialize new repository", template: "git init" },
-    { id: "remote-add", label: "Add remote connection", template: "git remote add origin Link" },
-    { id: "status", label: "Check status", template: "git status" },
-    { id: "status-s", label: "Check compact status", template: "git status -s" },
-    { id: "checkout-b", label: "Create and switch to new branch", template: "git checkout -b Branchname" },
-    { id: "branch-create", label: "Create branch only", template: "git branch Branchname" },
-    { id: "checkout", label: "Switch to existing branch", template: "git checkout Branchname" },
-    { id: "branch-list", label: "Show all branches", template: "git branch" },
-    { id: "branch-v", label: "Show branches with details", template: "git branch -v" },
-    { id: "add-dot", label: "Stage all changes", template: "git add ." },
-    { id: "commit", label: "Save changes (commit)", template: 'git commit -m "Nachricht"' },
-    { id: "push", label: "Upload changes (push)", template: "git push" },
-    { id: "push-u", label: "Upload new branch for the first time", template: "git push -u origin Branchname" },
-    { id: "pull", label: "Fetch and apply changes (pull)", template: "git pull" },
-    { id: "fetch", label: "Download changes only (fetch)", template: "git fetch" },
-    { id: "merge", label: "Merge branch", template: "git merge Branchname" },
-    { id: "branch-d", label: "Delete local branch safely", template: "git branch -d Branchname" },
-    { id: "branch-D", label: "Force-delete local branch", template: "git branch -D Branchname" },
-    { id: "push-delete", label: "Delete remote branch on GitHub", template: "git push origin --delete Branchname" },
-    { id: "log", label: "Show commit history", template: "git log" },
-    { id: "log-oneline", label: "Show compact history", template: "git log --oneline" },
-    { id: "diff", label: "Show unstaged changes", template: "git diff" },
-    { id: "stash", label: "Stash changes", template: "git stash" },
-    { id: "stash-pop", label: "Restore stashed changes", template: "git stash pop" },
-    { id: "stash-list", label: "Show stashed changes", template: "git stash list" },
-    { id: "reset", label: "Unstage changes (reset)", template: "git reset" },
-    { id: "reset-hard", label: "Discard all unstaged changes", template: "git reset --hard" },
+    { id: "clone", label: "git.action.clone", template: "git clone Link" },
+    { id: "init", label: "git.action.init", template: "git init" },
+    { id: "remote-add", label: "git.action.remoteAdd", template: "git remote add origin Link" },
+    { id: "status", label: "git.action.status", template: "git status" },
+    { id: "status-s", label: "git.action.statusS", template: "git status -s" },
+    { id: "checkout-b", label: "git.action.checkoutB", template: "git checkout -b Branchname" },
+    { id: "branch-create", label: "git.action.branchCreate", template: "git branch Branchname" },
+    { id: "checkout", label: "git.action.checkout", template: "git checkout Branchname" },
+    { id: "branch-list", label: "git.action.branchList", template: "git branch" },
+    { id: "branch-v", label: "git.action.branchV", template: "git branch -v" },
+    { id: "add-dot", label: "git.action.addDot", template: "git add ." },
+    { id: "commit", label: "git.action.commit", template: 'git commit -m "Nachricht"' },
+    { id: "push", label: "git.action.push", template: "git push" },
+    { id: "push-u", label: "git.action.pushU", template: "git push -u origin Branchname" },
+    { id: "pull", label: "git.action.pull", template: "git pull" },
+    { id: "fetch", label: "git.action.fetch", template: "git fetch" },
+    { id: "merge", label: "git.action.merge", template: "git merge Branchname" },
+    { id: "branch-d", label: "git.action.branchD", template: "git branch -d Branchname" },
+    { id: "branch-D", label: "git.action.branchBigD", template: "git branch -D Branchname" },
+    { id: "push-delete", label: "git.action.pushDelete", template: "git push origin --delete Branchname" },
+    { id: "log", label: "git.action.log", template: "git log" },
+    { id: "log-oneline", label: "git.action.logOneline", template: "git log --oneline" },
+    { id: "diff", label: "git.action.diff", template: "git diff" },
+    { id: "stash", label: "git.action.stash", template: "git stash" },
+    { id: "stash-pop", label: "git.action.stashPop", template: "git stash pop" },
+    { id: "stash-list", label: "git.action.stashList", template: "git stash list" },
+    { id: "reset", label: "git.action.reset", template: "git reset" },
+    { id: "reset-hard", label: "git.action.resetHard", template: "git reset --hard" },
 ];
 
 const GIT_ACTIONS_BY_ID = new Map(GIT_ACTIONS.map((action) => [action.id, action]));
@@ -90,7 +91,7 @@ function tokenizeGitCommand(text) {
             started = true;
         }
     }
-    if (quote) return { tokens: [], error: "Unbalanced quotes in the command." };
+    if (quote) return { tokens: [], error: "unbalanced" };
     if (started) tokens.push(current);
     return { tokens, error: "" };
 }
@@ -294,7 +295,7 @@ export class Pane {
         this.el.querySelector(".btn-browse").addEventListener("click", () => this.browse());
         this.el.querySelector(".btn-show-list").addEventListener("click", () => {
             this.preview.close();
-            this.app.setStatus("File list shown.");
+            this.app.setStatus(t("git.fileListShown"));
             this.body.focus();
         });
         this.el.querySelectorAll(".list-header [data-col]").forEach((header) => {
@@ -314,19 +315,19 @@ export class Pane {
 
     async browse() {
         if (this.mode !== "local") {
-            this.app.setStatus("Folder selection is only available for local panels.");
+            this.app.setStatus(t("panes.folderSelectionLocalOnly"));
             return;
         }
         try {
             const selected = await invoke("pick_folder", {
-                title: "Choose folder",
+                title: t("panes.chooseFolder"),
                 defaultPath: this.localPath || null,
             });
             if (selected) {
                 await this.navigate(selected);
             }
         } catch (error) {
-            this.app.reportError("Folder selection failed", error);
+            this.app.reportError(t("panes.folderSelectionFailed"), error);
         }
     }
 
@@ -339,7 +340,7 @@ export class Pane {
                 await this.navigateArchive(relative);
                 return;
             }
-            this.app.setStatus("Archive browsing is read-only. Enter a path inside the archive or press Backspace to leave.");
+            this.app.setStatus(t("panes.archiveReadonlyNav"));
             this.updatePathBar();
             return;
         }
@@ -367,7 +368,7 @@ export class Pane {
         if (this.mode === "remote") {
             const previous = this.remoteDir;
             try {
-                this.app.setStatus(`Opening ${target} ...`);
+                this.app.setStatus(t("panes.openingPath", { target }));
                 const entries = await invoke("remote_list", { directory: target });
                 this.remoteDir = target;
                 this.allEntries = entries;
@@ -376,18 +377,18 @@ export class Pane {
                 this.preview.close();
                 this.rebuildView({ focusName: options.focusName || null, preserveKey: null });
                 this.updatePathBar();
-                this.app.setStatus(`Remote directory: ${target}`);
+                this.app.setStatus(t("panes.remoteDirLabel", { target }));
             } catch (error) {
                 this.remoteDir = previous;
                 this.updatePathBar();
-                this.app.reportError("Remote directory could not be opened", error);
+                this.reportError(t("panes.remoteDirOpenFailed"), error);
             }
             return;
         }
 
         const previous = this.localPath;
         try {
-            this.app.setStatus(`Opening ${target} ...`);
+            this.app.setStatus(t("panes.openingPath", { target }));
             const entries = await invoke("list_local", {
                 path: target,
                 showHidden: this.showHidden,
@@ -403,11 +404,11 @@ export class Pane {
             });
             this.updatePathBar();
             this.app.rememberDirectory(this, target);
-            this.app.setStatus(`${entries.length} item(s) in ${target}`);
+            this.app.setStatus(t("panes.itemsInDir", { count: entries.length, target }));
         } catch (error) {
             this.localPath = previous;
             this.updatePathBar();
-            this.app.reportError("Directory could not be opened", error);
+            this.reportError(t("panes.dirOpenFailed"), error);
         }
     }
 
@@ -428,9 +429,9 @@ export class Pane {
                 preserveKey: options.preserveKey || null,
             });
             this.updatePathBar();
-            this.app.setStatus(`Archive: ${directory || "/"}`);
+            this.app.setStatus(t("panes.archiveDirLabel", { directory: directory || "/" }));
         } catch (error) {
-            this.app.reportError("Archive directory could not be opened", error);
+            this.reportError(t("panes.archiveDirOpenFailed"), error);
         }
     }
 
@@ -440,7 +441,7 @@ export class Pane {
         }
         if (this.mode === "remote") {
             if (this.remoteDir === "/") {
-                this.app.setStatus("Already at the remote root.");
+                this.app.setStatus(t("panes.alreadyRemoteRoot"));
                 return;
             }
             const focusName = basename(this.remoteDir);
@@ -450,7 +451,7 @@ export class Pane {
         }
         const parent = parentLocal(this.localPath);
         if (!parent) {
-            this.app.setStatus("Already at the drive root.");
+            this.app.setStatus(t("panes.alreadyDriveRoot"));
             return;
         }
         const focusName = basename(this.localPath);
@@ -484,12 +485,12 @@ export class Pane {
                     directory: this.archive.dir,
                 });
             } catch (error) {
-                this.app.reportError("Archive could not be reopened", error);
+                this.reportError(t("panes.archiveReopenFailed"), error);
                 this.allEntries = [];
             }
             this.rebuildView({ preserveKey: null });
             this.updatePathBar();
-            this.app.setStatus("Returned to the previous archive.");
+            this.app.setStatus(t("panes.returnedArchive"));
             return;
         }
         this.archive = null;
@@ -498,7 +499,7 @@ export class Pane {
         this.markSet().clear();
         this.updatePathBar();
         await this.refresh({ focusPath: closingRoot });
-        this.app.setStatus("Archive closed.");
+        this.app.setStatus(t("panes.archiveClosed"));
     }
 
     async openArchive(path) {
@@ -517,7 +518,7 @@ export class Pane {
         this.preview.close();
         this.rebuildView({ preserveKey: null });
         this.updatePathBar();
-        this.app.setStatus(`Archive ${result.name}: ${result.fileCount} file(s)${result.truncated ? " (truncated)" : ""}`);
+        this.app.setStatus(t("panes.archiveInfo", { name: result.name, count: result.fileCount, truncated: result.truncated ? t("panes.truncatedSuffix") : "" }));
     }
 
     // Prefills the text field with the selected action's template. A
@@ -545,11 +546,11 @@ export class Pane {
         const { tokens, error } = tokenizeGitCommand(rawText);
         const args = tokens[0] === "git" ? tokens.slice(1) : tokens;
         const placeholders = args.filter((token) => GIT_PLACEHOLDERS.has(token));
-        let problem = error;
-        if (!problem && !args.length) problem = "Please enter a Git command.";
-        else if (!problem && args[0].startsWith("-")) problem = "Invalid Git command.";
+        let problem = error ? t("git.unbalancedQuotes") : "";
+        if (!problem && !args.length) problem = t("git.enterCommand");
+        else if (!problem && args[0].startsWith("-")) problem = t("git.invalidCommand");
         else if (!problem && placeholders.length) {
-            problem = `Please replace the placeholder "${placeholders[0]}" before running.`;
+            problem = t("git.replacePlaceholder", { placeholder: placeholders[0] });
         }
         return { valid: !problem, problem, args, placeholders, textRelevant: true };
     }
@@ -586,7 +587,7 @@ export class Pane {
             this.cloneInput.classList.toggle("invalid", highlighted);
             this.cloneInput.setAttribute("aria-invalid", String(highlighted));
             this.cloneInput.title = state.problem
-                || "Full git command — edit if needed, then run it with the ▶ button";
+                || t("git.inputTitle");
         }
         return state;
     }
@@ -602,7 +603,7 @@ export class Pane {
         const stderr = String(result?.stderr || "").replace(/\r\n/g, "\n").trimEnd();
         const combined = [stdout, stderr].filter(Boolean).join("\n");
         const failed = !result?.success;
-        const displayText = combined || (failed ? "No output." : "Command executed successfully (exit code 0).");
+        const displayText = combined || (failed ? t("git.noOutput") : t("git.successNoOutput"));
         const exitLine = failed
             ? `<p class="dialog-message dialog-error">Git failed${result?.exitCode === null || result?.exitCode === undefined ? "" : ` (exit code ${escapeHtml(result.exitCode)})`}.</p>`
             : "";
@@ -610,12 +611,12 @@ export class Pane {
             title: `${command} — ${cwd}`,
             width: "min(720px, 94vw)",
             body: `
-                <p class="git-output-cwd">Working directory: ${escapeHtml(cwd)}</p>
+                <p class="git-output-cwd">${escapeHtml(t("git.workingDirectory", { path: cwd }))}</p>
                 ${exitLine}
                 <pre class="git-output" tabindex="0" autofocus>${escapeHtml(displayText)}</pre>`,
             buttons: [
-                { label: "Copy", value: "copy", keepOpen: true },
-                { label: "Close", value: "close", primary: true, cancel: true },
+                { label: t("common.copy"), value: "copy", keepOpen: true },
+                { label: t("common.close"), value: "close", primary: true, cancel: true },
             ],
             onMount: (dialog) => {
                 const copyButton = dialog.querySelector('[data-value="copy"]');
@@ -633,7 +634,7 @@ export class Pane {
                         area.remove();
                     }
                     const original = copyButton.innerHTML;
-                    copyButton.textContent = "Copied!";
+                    copyButton.textContent = t("common.copied");
                     setTimeout(() => { copyButton.innerHTML = original; }, 1200);
                 });
             },
@@ -658,7 +659,7 @@ export class Pane {
             return;
         }
         if (this.mode !== "local" || !this.localPath) {
-            this.app.setStatus("Git commands are only available in a local directory.", true);
+            this.app.setStatus(t("git.onlyLocal"), true);
             return;
         }
         const { args } = state;
@@ -668,9 +669,9 @@ export class Pane {
         this.cloning = true;
         input.disabled = true;
         if (this.gitRunButton) this.gitRunButton.disabled = true;
-        this.app.setStatus(`Running git ${args.slice(1).join(" ")} in ${directory} …`);
+        this.app.setStatus(t("git.running", { args: args.slice(1).join(" "), directory }));
         this.app.cloneJobs?.set(jobId, (payload) => {
-            if (payload.line) this.app.setStatus(`Git: ${payload.line}`);
+            if (payload.line) this.app.setStatus(t("git.lineOutput", { line: payload.line }));
         });
         try {
             const result = await invoke("git_exec", { jobId, args, cwd: directory });
@@ -679,7 +680,7 @@ export class Pane {
                 if (this.mode === "local" && this.localPath === directory) {
                     await this.refresh();
                 }
-                this.app.setStatus(`Git finished: git ${args.slice(1).join(" ")}`);
+                this.app.setStatus(t("git.finished", { args: args.slice(1).join(" ") }));
             } else {
                 const lines = String(result.stderr || result.stdout || "")
                     .split("\n")
@@ -694,7 +695,7 @@ export class Pane {
             this.showGitOutputDialog({ args, cwd: directory, result });
         } catch (error) {
             outputDialogOpened = true;
-            this.app.setStatus(`Git failed: ${error?.message || error}`, true);
+            this.app.setStatus(t("git.failedGeneric", { error: error?.message || error }), true);
             this.showGitOutputDialog({
                 args,
                 cwd: directory,
@@ -758,7 +759,7 @@ export class Pane {
             });
             this.updatePathBar();
         } catch (error) {
-            this.app.reportError("Directory could not be refreshed", error);
+            this.reportError(t("panes.refreshFailed"), error);
         } finally {
             this.loading = false;
         }
@@ -889,7 +890,7 @@ export class Pane {
 
         if (total === 0) {
             this.rows.style.transform = "translateY(0px)";
-            const message = this.loading ? "Loading ..." : "This folder is empty.";
+            const message = this.loading ? t("panes.loading") : t("panes.emptyFolder");
             this.rows.innerHTML = `<div class="empty-hint">${escapeHtml(message)}</div>`;
             return;
         }
@@ -1084,7 +1085,7 @@ export class Pane {
         }
         this.render();
         this.updateFooter();
-        this.app.setStatus(`${marks.size} marked item(s) — ${entry.name}`);
+        this.app.setStatus(t("panes.markedItem", { count: marks.size, name: entry.name }));
     }
 
     markAllVisible() {
@@ -1094,14 +1095,14 @@ export class Pane {
         }
         this.render();
         this.updateFooter();
-        this.app.setStatus(`${marks.size} marked item(s).`);
+        this.app.setStatus(t("panes.markedItems", { count: marks.size }));
     }
 
     clearMarks(options = {}) {
         this.markSet().clear();
         this.render();
         this.updateFooter();
-        if (!options.silent) this.app.setStatus("Marks cleared.");
+        if (!options.silent) this.app.setStatus(t("panes.marksCleared"));
     }
 
     selectAll() {
@@ -1122,10 +1123,10 @@ export class Pane {
     updateFooter() {
         const selected = this.selectedEntries().length;
         const marks = this.markSet().size;
-        this.el.querySelector(".selection-info").textContent = `${selected} selected`;
-        this.el.querySelector(".mark-info").textContent = `${marks} marked`;
+        this.el.querySelector(".selection-info").textContent = t("footer.selected", { count: selected });
+        this.el.querySelector(".mark-info").textContent = t("footer.marked", { count: marks });
         const total = this.entries.filter((entry) => !entry.parent).length;
-        this.el.querySelector(".file-count").textContent = `${total} item(s)`;
+        this.el.querySelector(".file-count").textContent = t("footer.items", { count: total });
     }
 
     async enter(options = {}) {

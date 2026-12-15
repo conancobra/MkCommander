@@ -1,5 +1,6 @@
 // Modal dialogs built on native <dialog> elements.
 import { escapeHtml } from "./util.js";
+import { t } from "./i18n.js";
 
 // Basis-Dialog für den Fortschrittsbalken (showProgress in main.js).
 const modal = document.getElementById("modal");
@@ -477,7 +478,7 @@ export function showMessage(title, message, options = {}) {
     return openModal({
         title,
         body: `<p class="dialog-message ${options.error ? "dialog-error" : ""}">${escapeHtml(message)}</p>`,
-        buttons: [{ label: "OK", value: true, primary: true }],
+        buttons: [{ label: t("common.ok"), value: true, primary: true }],
         width: options.width || "",
     });
 }
@@ -491,9 +492,9 @@ export function showConfirm(title, message, options = {}) {
         title,
         body: `<p class="dialog-message">${escapeHtml(message)}</p>`,
         buttons: [
-            { label: options.cancelLabel || "Cancel", value: false, cancel: true },
+            { label: options.cancelLabel || t("common.cancel"), value: false, cancel: true },
             {
-                label: options.okLabel || "OK",
+                label: options.okLabel || t("common.ok"),
                 value: true,
                 primary: !options.danger,
                 danger: Boolean(options.danger),
@@ -511,15 +512,15 @@ export function showConfirm(title, message, options = {}) {
 export function showListConfirm(title, message, items, options = {}) {
     const visible = items.slice(0, 100);
     const listHtml = visible.length
-        ? `<ul class="confirm-list">${visible.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}${items.length > visible.length ? `<li>… and ${items.length - visible.length} more</li>` : ""}</ul>`
+        ? `<ul class="confirm-list">${visible.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}${items.length > visible.length ? `<li>${escapeHtml(t("dialogs.andMore", { count: items.length - visible.length }))}</li>` : ""}</ul>`
         : "";
     return openModal({
         title,
         body: `<p class="dialog-message">${escapeHtml(message)}</p>${listHtml}`,
         buttons: [
-            { label: options.cancelLabel || "Cancel", value: false, cancel: true },
+            { label: options.cancelLabel || t("common.cancel"), value: false, cancel: true },
             {
-                label: options.okLabel || "OK",
+                label: options.okLabel || t("common.ok"),
                 value: true,
                 primary: !options.danger,
                 danger: Boolean(options.danger),
@@ -539,17 +540,17 @@ export function showListConfirm(title, message, items, options = {}) {
 export function showOverwritePrompt({ name, sourcePath, targetPath, index = 0, total = 1 }) {
     const many = total > 1;
     const buttons = [
-        { label: "Overwrite", value: "overwrite", mnemonic: "o", primary: true, danger: true },
-        ...(many ? [{ label: "Overwrite all", value: "overwriteAll", mnemonic: "a", danger: true }] : []),
-        { label: "Skip", value: "skip", mnemonic: "s" },
-        ...(many ? [{ label: "Skip all", value: "skipAll", mnemonic: "k" }] : []),
-        { label: "Cancel", value: "cancel", mnemonic: "c", cancel: true },
+        { label: t("dialogs.overwrite"), value: "overwrite", mnemonic: "o", primary: true, danger: true },
+        ...(many ? [{ label: t("dialogs.overwriteAll"), value: "overwriteAll", mnemonic: "a", danger: true }] : []),
+        { label: t("dialogs.skip"), value: "skip", mnemonic: "s" },
+        ...(many ? [{ label: t("dialogs.skipAll"), value: "skipAll", mnemonic: "k" }] : []),
+        { label: t("common.cancel"), value: "cancel", mnemonic: "c", cancel: true },
     ];
     return openModal({
-        title: "File already exists",
+        title: t("dialogs.overwriteTitle"),
         width: "520px",
         body: `
-            <p class="dialog-message">A file with this name already exists at the destination${many ? ` (${index + 1} of ${total})` : ""}. Overwrite it?</p>
+            <p class="dialog-message">${escapeHtml(many ? t("dialogs.overwriteMessageCount", { index: index + 1, total }) : t("dialogs.overwriteMessage"))}</p>
             <p class="overwrite-name">${escapeHtml(name)}</p>
             <p class="dialog-message overwrite-paths">${escapeHtml(sourcePath)}\n→ ${escapeHtml(targetPath)}</p>`,
         buttons,
@@ -563,7 +564,7 @@ export function promptText(title, label, value = "", options = {}) {
         body: `<label for="prompt-input">${escapeHtml(label)}</label><input id="prompt-input" type="${options.password ? "password" : "text"}" spellcheck="false" value="${escapeHtml(value)}" />`,
         buttons: [
             { label: "Cancel", value: null, cancel: true },
-            { label: options.okLabel || "OK", value: "ok", primary: true },
+            { label: options.okLabel || t("common.ok"), value: "ok", primary: true },
         ],
         onMount(dialog) {
             const input = dialog.querySelector("#prompt-input");

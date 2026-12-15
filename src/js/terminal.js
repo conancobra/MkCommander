@@ -5,6 +5,7 @@
 // TextDecoder into xterm, which handles echo/redraws/ANSI/`cls` natively.
 import { invoke, listen } from "./api.js";
 import { isDialogOpen } from "./dialogs.js";
+import { t } from "./i18n.js";
 import { Terminal } from "../vendor/xterm/xterm.mjs";
 import { FitAddon } from "../vendor/xterm/addon-fit.mjs";
 
@@ -135,12 +136,12 @@ function ensureView(app, targetPane) {
     panel.className = "terminal-panel";
     panel.innerHTML = `
         <div class="terminal-head">
-            <span class="terminal-title">Terminal</span>
+            <span class="terminal-title">${t("terminal.title")}</span>
             <span class="terminal-cwd" title=""></span>
             <span class="spacer"></span>
-            <button type="button" class="secondary terminal-close" title="Close terminal (Escape)">Close</button>
+            <button type="button" class="secondary terminal-close" title="${t("terminal.closeTitle")}">${t("common.close")}</button>
         </div>
-        <div class="terminal-output" aria-label="Terminal. Type commands directly here."></div>`;
+        <div class="terminal-output" aria-label="${t("terminal.aria")}"></div>`;
     const footer = paneEl.querySelector(".list-footer");
     if (footer) footer.before(panel);
     else paneEl.appendChild(panel);
@@ -238,7 +239,7 @@ async function restartTerminal() {
         });
         view.lastSize = size;
         view.decoder = new TextDecoder("utf-8");
-        view.term?.write("Terminal restarted. Type directly here; Escape closes.\r\n");
+        view.term?.write(`${t("terminal.restarted")}\r\n`);
     } catch (error) {
         view.sessionId = null;
         view.term?.write(`${errorText(error)}\r\n`);
@@ -298,8 +299,8 @@ export async function toggleTerminal(app) {
     // First open only: create xterm while visible so it measures correctly.
     ensureTerminalEmulator();
     if (view.cwdEl) {
-        view.cwdEl.textContent = cwd || "Home";
-        view.cwdEl.title = cwd || "Home directory";
+        view.cwdEl.textContent = cwd || t("terminal.home");
+        view.cwdEl.title = cwd || t("terminal.homeDirectory");
     }
 
     // Fit first (panel is visible now) so the PTY starts at the right size.
@@ -312,7 +313,7 @@ export async function toggleTerminal(app) {
         });
         view.lastSize = size;
         view.decoder = new TextDecoder("utf-8");
-        view.term?.write(`Terminal started${cwd ? ` in ${cwd}` : ""}. Type directly here; Escape closes.\r\n`);
+        view.term?.write(`${cwd ? t("terminal.startedIn", { cwd }) : t("terminal.started")}\r\n`);
     } catch (error) {
         view.sessionId = null;
         view.term?.write(`${errorText(error)}\r\n`);

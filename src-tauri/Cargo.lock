@@ -2264,7 +2264,7 @@ dependencies = [
 
 [[package]]
 name = "mkcommander"
-version = "3.7.8"
+version = "3.7.9"
 dependencies = [
  "base64 0.22.1",
  "bzip2 0.4.4",

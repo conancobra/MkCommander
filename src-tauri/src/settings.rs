@@ -100,6 +100,9 @@ pub struct Settings {
     pub window: WindowSettings,
     pub profiles: Vec<ConnectionProfile>,
     pub last_connection: Option<LastConnection>,
+    /// Selected UI language (locale file stem, e.g. "en"/"de"); empty
+    /// means the default "en". Missing in older settings files.
+    pub language: String,
 }
 
 pub fn settings_path() -> PathBuf {
@@ -294,6 +297,15 @@ fn dpapi_unprotect(_data: &[u8]) -> Option<Vec<u8>> {
 #[tauri::command]
 pub fn settings_get(state: State<'_, AppState>) -> Settings {
     state.settings.lock().unwrap().clone()
+}
+
+#[tauri::command]
+pub fn language_save(state: State<'_, AppState>, language: String) -> Result<(), String> {
+    let mut guard = state.settings.lock().unwrap();
+    guard.language = language;
+    let snapshot = guard.clone();
+    drop(guard);
+    save(&snapshot).map_err(|error| error.to_string())
 }
 
 #[tauri::command]

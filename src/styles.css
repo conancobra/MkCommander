@@ -180,6 +180,72 @@ select:focus {
     outline: none;
 }
 
+/* Language submenu (Help -> Language): flyout with the discovered
+   languages, the active one checked, and an edit affordance for every
+   editable (non-English) language file. */
+#menubar .menu-subitem {
+    position: relative;
+}
+
+#menubar .menu-sub-arrow {
+    margin-left: auto;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--accent);
+}
+
+#menubar .menu-submenu {
+    position: absolute;
+    top: -3px;
+    right: calc(100% - 4px);
+    min-width: 230px;
+    background: #2b3138;
+    border: 1px solid #101317;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+    padding: 3px;
+    z-index: 720;
+}
+
+#menubar .menu-submenu-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 2px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#menubar .menu-submenu-row:hover {
+    background: #3a434d;
+}
+
+#menubar .menu-submenu-row.highlighted {
+    background: var(--accent);
+    color: #191c20;
+}
+
+#menubar .menu-submenu-row:focus {
+    outline: none;
+}
+
+#menubar .menu-submenu-row.active {
+    background: #3a434d;
+}
+
+#menubar .lang-check {
+    flex: 0 0 14px;
+    color: var(--accent);
+    text-align: center;
+}
+
+#menubar .lang-edit-btn {
+    margin-left: auto;
+    padding: 1px 6px;
+    font-size: 11px;
+}
+
 #menubar .menu-item u {
     text-decoration: underline;
     text-underline-offset: 2px;
@@ -609,6 +675,13 @@ select:focus {
 #statusbar .status-extra {
     color: var(--text-dim);
     font-size: 11px;
+}
+
+#statusbar .language-select {
+    flex: 0 0 auto;
+    font-size: 11px;
+    padding: 1px 4px;
+    max-width: 130px;
 }
 
 /* ---------- Context menu ---------- */

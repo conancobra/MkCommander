@@ -158,6 +158,14 @@ connections; use IPv4 in that case.
 
 - Success sound after completed operations (bundled MP3 with WebAudio and
   system-beep fallbacks).
+- UI languages: English (`en.json`, default) and German (`de.json`) ship in
+  `locales/` (also embedded under `src/locales/`); switch via the language
+  selector in the status bar — the choice is saved in the settings.
+  Additional languages: copy any `*.json` file from `locales/`, translate
+  its values, and drop it as e.g. `fr.json` next to the executable (or into
+  the project `locales/` folder when running from source) — it appears in
+  the selector automatically. Missing keys or invalid files fall back to
+  English.
 - Status bar for all actions and modal error dialogs.
 - All internal dialogs can be moved by dragging their title bar; their position
   is clamped to the visible window area.
@@ -194,7 +202,7 @@ connections; use IPv4 in that case.
 | ← / → | Previous / next panel (when list focused) |
 | Alt+F10 | Open menu bar (then arrow keys + Enter, or underlined letters) |
 | Alt+<underlined letter> | In dialogs: trigger the marked button (e.g. Alt+C = Connect); inside menus the underlined letters work the same way |
-| Alt+F/E/V/C/T/H | Open File/Edit/View/Connections/Tools/Help menu directly |
+| Alt+<underlined initial> | Open the menu whose title initial is underlined (localized per language; items likewise navigate by their underlined letter) |
 
 All commands are also available in the top menu bar (File, Edit, View,
 Connections, Tools, Help). Help → Keyboard shortcuts… lists every shortcut,
@@ -208,17 +216,17 @@ Release builds produce:
 
 - `MkCommander.exe` – standalone executable (WebView2 runtime required, which
   is present on current Windows 10/11 systems).
-- `MkCommander_3.7.8_x64-setup.exe` – NSIS installer.
-- `MkCommander_3.7.8_x64_en-US.msi` – MSI installer.
-- `MkCommander_3.7.8.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
+- `MkCommander_3.7.9_x64-setup.exe` – NSIS installer.
+- `MkCommander_3.7.9_x64_en-US.msi` – MSI installer.
+- `MkCommander_3.7.9.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
   Store format; identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`), created from the release EXE
   via `scripts/build-msix.ps1` (not part of `npm run build`).
 
-Current version: **3.7.8** (SemVer in Cargo/npm/Tauri, shown in the window
-title bar as `MkCommander v3.7.8`).
+Current version: **3.7.9** (SemVer in Cargo/npm/Tauri, shown in the window
+title bar as `MkCommander v3.7.9`).
 Versioning rule: versions are only bumped on explicit instruction — then
-the patch version increments by 1 (3.7.8 → 3.7.9 → …); see `CHANGELOG.md`.
+the patch version increments by 1 (3.7.9 → 3.7.10 → …); see `CHANGELOG.md`.
 
 Build outputs live under `src-tauri/target/release/` and
 `src-tauri/target/release/bundle/`.

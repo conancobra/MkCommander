@@ -1,17 +1,17 @@
 # MkCommander – Technical documentation
 
-This document describes the implementation of MkCommander 3.7.8, the Rust +
+This document describes the implementation of MkCommander 3.7.9, the Rust +
 Tauri 2 rewrite of the JavaFX application CsCommander. It covers architecture,
 module responsibilities, data flow, security decisions, build and packaging,
 and known limitations.
 
 Last updated: 13 December 2026.
 
-Versioning: plain SemVer `X.Y.Z` (currently **3.7.8**); versions are only
+Versioning: plain SemVer `X.Y.Z` (currently **3.7.9**); versions are only
 bumped on explicit instruction — then the patch component increments
-by 1 (3.7.8 → 3.7.9 …), and the
+by 1 (3.7.9 → 3.7.10 …), and the
 displayed form equals the stored form. The window title
-bar shows program name plus stored form (`MkCommander v3.7.8`, from
+bar shows program name plus stored form (`MkCommander v3.7.9`, from
 `tauri.conf.json` and reinforced via `setTitle` in `main.js`).
 `node scripts/check-version.mjs` verifies that all version locations
 (Cargo, Tauri config/title, npm + lockfiles, About text, installer names
@@ -59,6 +59,8 @@ MkCommander/
 │  ├─ js/panes.js               Pane model: local/remote/archive, sorting, marks
 │  ├─ js/preview.js             Text/image/PDF/audio/video preview
 │  ├─ js/dialogs.js             Promise-based modal dialogs
+│  ├─ js/i18n.js                JSON locales (en fallback), t(), applyI18n()
+│  ├─ locales/                  en.json (base), de.json, further languages
 │  ├─ js/util.js                Formatting, icons, wildcard matching, paths
 │  └─ vendor/                   pdf.min.mjs, pdf.worker.min.mjs
 ├─ src-tauri/
@@ -497,9 +499,9 @@ clone only needs `npm install`.
 
 - `src-tauri/target/release/mkcommander.exe` and the Tauri launcher
   `MkCommander.exe` app.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.8_x64-setup.exe`.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.8_x64_en-US.msi`.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.8.0_x64.msix` (and
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.9_x64-setup.exe`.
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.9_x64_en-US.msi`.
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.9.0_x64.msix` (and
   `.msixupload`) via `scripts/build-msix.ps1` — MSIX for the Microsoft
   Store with the Partner Center identity (`ConanCobra.MkCommander`,
   publisher `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`, package family

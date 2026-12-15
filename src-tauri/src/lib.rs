@@ -2,6 +2,7 @@
 
 mod archive;
 mod dialogs;
+mod locales;
 mod fs_ops;
 mod mise;
 mod preview;
@@ -156,6 +157,10 @@ pub fn run() {
             settings::last_connection_get,
             settings::last_connection_save,
             settings::directories_save,
+            settings::language_save,
+            locales::locale_list,
+            locales::locale_read,
+            locales::open_locale_editor,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MkCommander");
