@@ -151,7 +151,7 @@ function ensureView(app, targetPane) {
     view.cwdEl = panel.querySelector(".terminal-cwd");
     view.outputEl = panel.querySelector(".terminal-output");
 
-    panel.querySelector(".terminal-close")?.addEventListener("click", () => toggleTerminal(view.app));
+    panel.querySelector(".terminal-close")?.addEventListener("click", () => closeTerminalSession(view.app));
 
     // Escape closes the terminal view (unless a modal dialog sits on top).
     // Registered once, here at view creation.
@@ -260,11 +260,30 @@ function resolveCwd(app, targetPane) {
 }
 
 /**
- * Toggles the terminal view in the currently active pane (left or right,
- * via app.activePane). Opening moves the single terminal panel into that
- * pane, starts (or restarts) a PowerShell session in that pane's local
- * directory, and closing terminates the session in the pane it was opened
- * in, returning focus to the active pane.
+ * Terminates the terminal session and hides the view (the head close
+ * button). Distinct from toggleTerminal: toggling only hides/shows the
+ * view while a running command and its session continue in the
+ * background.
+ */
+function closeTerminalSession(app) {
+    view.open = false;
+    const sessionId = view.sessionId;
+    view.sessionId = null;
+    view.lastSize = null;
+    view.hostPaneEl?.classList.remove("terminal-open");
+    if (sessionId) {
+        invoke("terminal_close", { sessionId }).catch(() => {});
+    }
+    app?.activePane?.body?.focus?.({ preventScroll: true });
+}
+
+/**
+ * Toggles the terminal view in the currently active pane (Extras ->
+ * Terminal). Toggling while visible only hides the view - the PTY
+ * session keeps running and its output keeps accumulating in xterm.
+ * Toggling again shows the existing session (refitted to the pane);
+ * a new session is started only when none exists (first open, or after
+ * the head close button terminated it).
  */
 export async function toggleTerminal(app) {
     if (!app?.rightPane?.el) return;
@@ -272,13 +291,7 @@ export async function toggleTerminal(app) {
 
     if (view.open) {
         view.open = false;
-        const sessionId = view.sessionId;
-        view.sessionId = null;
-        view.lastSize = null;
         view.hostPaneEl?.classList.remove("terminal-open");
-        if (sessionId) {
-            invoke("terminal_close", { sessionId }).catch(() => {});
-        }
         app.activePane?.body?.focus?.({ preventScroll: true });
         return;
     }
@@ -292,8 +305,11 @@ export async function toggleTerminal(app) {
     // A preview in the target pane must give way to the terminal.
     targetPane.preview?.close?.();
 
-    const cwd = resolveCwd(app, targetPane);
-    view.cwd = cwd;
+    const existingSession = Boolean(view.sessionId);
+    if (!existingSession) {
+        view.cwd = resolveCwd(app, targetPane);
+    }
+    const cwd = view.cwd;
     view.open = true;
     paneEl.classList.add("terminal-open");
     // First open only: create xterm while visible so it measures correctly.
@@ -303,8 +319,13 @@ export async function toggleTerminal(app) {
         view.cwdEl.title = cwd || t("terminal.homeDirectory");
     }
 
-    // Fit first (panel is visible now) so the PTY starts at the right size.
+    // Fit first (panel is visible now); fitTerminal also resizes a
+    // still-running PTY when the pane size changed while hidden.
     const size = fitTerminal();
+    if (existingSession) {
+        view.term?.focus();
+        return;
+    }
     try {
         view.sessionId = await invoke("terminal_open", {
             cwd,

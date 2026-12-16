@@ -1,17 +1,17 @@
 # MkCommander – Technical documentation
 
-This document describes the implementation of MkCommander 3.7.11, the Rust +
+This document describes the implementation of MkCommander 3.7.12, the Rust +
 Tauri 2 rewrite of the JavaFX application CsCommander. It covers architecture,
 module responsibilities, data flow, security decisions, build and packaging,
 and known limitations.
 
 Last updated: 13 December 2026.
 
-Versioning: plain SemVer `X.Y.Z` (currently **3.7.11**); versions are only
+Versioning: plain SemVer `X.Y.Z` (currently **3.7.12**); versions are only
 bumped on explicit instruction — then the patch component increments
-by 1 (3.7.11 → 3.7.12 …), and the
+by 1 (3.7.12 → 3.7.13 …), and the
 displayed form equals the stored form. The window title
-bar shows program name plus stored form (`MkCommander v3.7.11`, from
+bar shows program name plus stored form (`MkCommander v3.7.12`, from
 `tauri.conf.json` and reinforced via `setTitle` in `main.js`).
 `node scripts/check-version.mjs` verifies that all version locations
 (Cargo, Tauri config/title, npm + lockfiles, About text, installer names
@@ -365,8 +365,23 @@ Thin wrapper over `window.__TAURI__.core.invoke`.
   (rebuilt by `syncFavoritesMenu` in menubar.js on every menu open;
   entries carry their own mnemonic letters).
   A free-field right-click (or Menu key in a folder without entries) opens
-  the folder menu (`showFolderContextMenu`): Paste/New folder, pane
-  actions, and the current folder's Properties last.
+  the folder menu (`showFolderContextMenu`): Paste/New folder/New file
+  (local only; name prompt + `create_empty_file`), pane actions, and the
+  current folder's Properties last. The mise dialog can be minimized via
+  its title-bar `_` button (a real close with preserved state: the job,
+  packages and console output survive in the detached element and are
+  rehydrated into a fresh dialog on restore via the floating chip -
+  pulsing on completion - or by reopening the menu entry), and
+  its Path-install footer action runs the user-PATH shims script in
+  PowerShell (`mise_path_install`). Terminal toggling only hides/shows
+  the view (`closeTerminalSession` on the head Close button is the
+  terminating path; output keeps accumulating in xterm while hidden). When `git` is missing, the Git bar
+  offers a winget installation (`install_git`, Git.Git) and retries the
+  original command once afterwards; `git_program` also probes the
+  standard Git install locations. Mise installation now prefers the
+  official PowerShell installer (`irm https://mise.run/powershell | iex`,
+  winget only as fallback) and prepends the located mise directory to
+  the process PATH afterwards.
   Entries that cannot work for the entry/mode (Print/Edit/Lister for
   folders, local-only actions outside local panes, Delete/Rename in
   archives) are hidden. Every entry carries a unique localized mnemonic
@@ -545,9 +560,9 @@ clone only needs `npm install`.
 
 - `src-tauri/target/release/mkcommander.exe` and the Tauri launcher
   `MkCommander.exe` app.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.11_x64-setup.exe`.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.11_x64_en-US.msi`.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.11.0_x64.msix` (and
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.12_x64-setup.exe`.
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.12_x64_en-US.msi`.
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.12.0_x64.msix` (and
   `.msixupload`) via `scripts/build-msix.ps1` — MSIX for the Microsoft
   Store with the Partner Center identity (`ConanCobra.MkCommander`,
   publisher `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`, package family

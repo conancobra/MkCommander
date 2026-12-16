@@ -323,6 +323,25 @@ pub fn create_folder(parent: String, name: String) -> Result<String, String> {
     Ok(target.to_string_lossy().to_string())
 }
 
+/// Creates a new empty file in `parent` (fails instead of overwriting
+/// when the name is already taken - create_new is race-safe).
+#[tauri::command]
+pub fn create_empty_file(parent: String, name: String) -> Result<String, String> {
+    let name = validate_name(&name)?;
+    let parent_path = Path::new(&parent);
+    if !parent_path.is_dir() {
+        return Err(format!("The directory does not exist: {parent}"));
+    }
+    let target = parent_path.join(&name);
+    match fs::OpenOptions::new().write(true).create_new(true).open(&target) {
+        Ok(_file) => Ok(target.to_string_lossy().to_string()),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            Err(format!("ALREADY_EXISTS: {name}"))
+        }
+        Err(error) => Err(error.to_string()),
+    }
+}
+
 #[tauri::command]
 pub fn rename_path(path: String, new_name: String) -> Result<String, String> {
     let name = validate_name(&new_name)?;

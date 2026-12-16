@@ -22,7 +22,57 @@ const state = {
     autoInstallTried: false,
     listener: null,
     console: null,
+    minimized: false,
 };
+
+let restoreChip = null;
+
+function ensureRestoreChip() {
+    if (!restoreChip) {
+        restoreChip = document.createElement("button");
+        restoreChip.type = "button";
+        restoreChip.className = "mise-restore-chip hidden";
+        restoreChip.addEventListener("click", () => restoreMiseDialog());
+        document.body.appendChild(restoreChip);
+    }
+    restoreChip.textContent = t("mise.restoreWindow");
+    return restoreChip;
+}
+
+function restoreMiseDialog() {
+    // The minimized dialog was fully closed (and removed by the shared
+    // dialog machinery) - capture its console content (jobs kept writing
+    // into the detached <pre> while minimized), drop the stale element
+    // references, then open a fresh dialog that setup() rehydrates.
+    const old = state.dialog;
+    if (old) {
+        const pre = old.querySelector("#mise-output");
+        if (pre) state.savedOutput = pre.innerHTML;
+    }
+    state.dialog = null;
+    state.el = null;
+    state.console = null;
+    state.minimized = false;
+    ensureRestoreChip().classList.add("hidden");
+    restoreChip?.classList.remove("attention");
+    openMiseDialog();
+}
+
+function minimizeMiseDialog(dialog, finish) {
+    if (!dialog) return;
+    // Minimizing is implemented as a real close (the shared dialog
+    // machinery removes the modal from the top layer, so the main window
+    // is fully operable again) - but with state.minimized set, the mise
+    // close handler preserves the job, packages and console instead of
+    // cancelling/resetting like a genuine close.
+    state.minimized = true;
+    const pre = dialog.querySelector("#mise-output");
+    if (pre) state.savedOutput = pre.innerHTML;
+    if (typeof finish === "function") finish(null);
+    else dialog.close();
+    ensureRestoreChip().classList.remove("hidden");
+    document.querySelector(".pane.active .list-body")?.focus({ preventScroll: true });
+}
 
 function bodyHtml() {
     return `
@@ -154,6 +204,7 @@ function startJob(label) {
 function finishJob() {
     state.running = null;
     updateRunningUi();
+    if (state.minimized) restoreChip?.classList.add("attention");
 }
 
 function selectPackage(index) {
@@ -352,6 +403,35 @@ async function installMise() {
     updateRunningUi();
 }
 
+async function installPath() {
+    if (state.running) return;
+    const jobId = startJob(t("mise.pathInstall"));
+    if (!jobId) return;
+    clearOutput();
+    appendLine(`$ ${t("mise.pathInstall")}`, "command");
+    let outcome;
+    try {
+        outcome = await invoke("mise_path_install", { jobId });
+    } catch (error) {
+        outcome = { success: false, message: errorText(error) };
+    } finally {
+        finishJob();
+    }
+    if (outcome?.success) {
+        appendLine(t("mise.pathInstalled"), "ok");
+        try {
+            const status = await invoke("mise_status");
+            state.status = status;
+            renderStatus();
+        } catch {
+            /* status refresh is best-effort */
+        }
+    } else {
+        appendLine(`✗ ${outcome?.message || t("mise.pathInstallFailed")}`, "error");
+    }
+    updateRunningUi();
+}
+
 async function cancelRunning() {
     if (!state.running) return;
     const jobId = state.running.id;
@@ -424,12 +504,15 @@ function handleAction(command) {
 }
 
 function setup(dialog, finish, body) {
+    const restored = Boolean(state.savedOutput);
     state.dialog = dialog;
-    state.packages = [];
-    state.selected = -1;
-    state.query = "";
-    state.running = null;
-    state.autoInstallTried = false;
+    if (!restored) {
+        state.packages = [];
+        state.selected = -1;
+        state.query = "";
+        state.running = null;
+        state.autoInstallTried = false;
+    }
     state.searchSeq += 1;
     state.el = {
         version: body.querySelector("#mise-version"),
@@ -448,6 +531,12 @@ function setup(dialog, finish, body) {
         clear: body.querySelector("#mise-clear"),
     };
     state.console = createConsole(state.el.output);
+    if (restored) {
+        if (state.el.output) state.el.output.innerHTML = state.savedOutput;
+        state.savedOutput = null;
+        if (state.el.search) state.el.search.value = state.query || "";
+        updateRunningUi();
+    }
 
     state.searchDebounce = debounce(() => {
         if (!state.el) return;
@@ -508,6 +597,20 @@ function setup(dialog, finish, body) {
         const button = event.target.closest("button[data-mise-command]");
         if (button) handleAction(button.dataset.miseCommand);
     });
+    // Minimize ("_") in the title bar: hides the dialog while jobs keep
+    // running in the background; the floating chip restores it.
+    const titleEl = dialog.querySelector(".dialog-title");
+    if (titleEl) {
+        const minimizeBtn = document.createElement("button");
+        minimizeBtn.type = "button";
+        minimizeBtn.className = "secondary dialog-min-btn";
+        minimizeBtn.textContent = "_";
+        minimizeBtn.title = t("mise.minimizeWindow");
+        minimizeBtn.setAttribute("aria-label", t("mise.minimizeWindow"));
+        minimizeBtn.addEventListener("click", () => minimizeMiseDialog(dialog, finish));
+        titleEl.appendChild(minimizeBtn);
+    }
+
     // Free resizing via the visible grip in the dialog's bottom-right
     // corner. Title-bar dragging (dialogs.js) and focus handling are
     // untouched; size is clamped to the viewport with sensible minima.
@@ -543,6 +646,7 @@ function setup(dialog, finish, body) {
 
     const footer = dialog.querySelector(".dialog-buttons");
     footer.querySelector('[data-value="site"]')?.addEventListener("click", () => openSite());
+    footer.querySelector('[data-value="path-install"]')?.addEventListener("click", () => installPath());
     footer.querySelector('[data-value="close"]')?.addEventListener("click", async () => {
         if (state.running) {
             const confirmed = await showConfirm(
@@ -557,10 +661,18 @@ function setup(dialog, finish, body) {
     });
 
     dialog.addEventListener("close", () => {
+        if (state.minimized) {
+            // Minimized, not closed: keep the detached dialog element
+            // (its console keeps collecting output), the running job and
+            // all other state for restoreMiseDialog().
+            return;
+        }
         if (state.running) {
             invoke("mise_cancel", { jobId: state.running.id }).catch(() => {});
             state.running = null;
         }
+        restoreChip?.classList.add("hidden");
+        restoreChip?.classList.remove("attention");
         state.searchSeq += 1;
         state.dialog = null;
         state.el = null;
@@ -571,13 +683,18 @@ function setup(dialog, finish, body) {
         state.status = null;
     });
 
-    appendLine(t("mise.ready"), "dim");
+    if (!restored) appendLine(t("mise.ready"), "dim");
     refreshStatus(true);
 }
 
 export async function openMiseDialog() {
-    if (state.dialog?.open) {
+    if (state.dialog?.isConnected) {
         state.dialog.focus();
+        return;
+    }
+    if (state.dialog) {
+        // Detached element kept from minimizing: restore into a fresh dialog.
+        restoreMiseDialog();
         return;
     }
     await ensureListener();
@@ -588,6 +705,7 @@ export async function openMiseDialog() {
         body: bodyHtml(),
         buttons: [
             { label: INSTALL_URL, value: "site", secondary: true, keepOpen: true, mnemonic: "m" },
+            { label: t("mise.pathInstall"), value: "path-install", secondary: true, keepOpen: true, mnemonic: "p" },
             { spacer: true },
             { label: t("common.close"), value: "close", cancel: true, keepOpen: true, mnemonic: "c" },
         ],

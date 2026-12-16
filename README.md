@@ -57,7 +57,8 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
   internal-error popup).
 - Right-click (or the Menu key in an empty folder) on a free field opens
   the folder context menu: Paste (enabled when the clipboard holds files),
-  New folder, hidden-files toggle, Refresh, and Properties of the current
+  New folder, New file (name prompt, creates the empty file in place),
+  hidden-files toggle, Refresh, and Properties of the current
   folder last. **Ctrl+C** copies the selected entries to the Windows file
   clipboard, and **Ctrl+V** or **Ctrl+Insert** pastes the clipboard file list into the active
   local folder — copying it, or moving it (deleting the sources) when it was cut.
@@ -161,15 +162,23 @@ connections; use IPv4 in that case.
 - One-click actions for `mise upgrade`, `mise install`, `mise outdated`,
   `mise ls -g`, `mise doctor`, `mise self-update`, `mise prune`, and
   `mise cache clear` — no typing required. Running commands can be cancelled.
+- The **_** button at the top right minimizes the dialog: mise commands keep
+  running in the background, the main window stays usable, and the floating
+  “Show mise” chip (pulsing when a job finishes) brings the dialog back.
+- **Path install** adds `%LOCALAPPDATA%\mise\shims` to the persistent user
+  PATH and activates mise for PowerShell.
 - If mise is not installed, MkCommander tries to install it automatically
-  (winget, then the official installer). If that fails, it shows a direct link
-  to <https://mise.jdx.dev>.
+  via the official PowerShell installer (`irm https://mise.run/powershell |
+  iex`, winget as fallback) and refreshes the PATH afterwards. If that
+  fails, it shows a direct link to <https://mise.jdx.dev>.
 
 ### Integrated terminal
 
 - **Tools → Terminal** toggles a terminal view in the currently active pane
-  (left or right, following the active panel focus); clicking again or
-  pressing Escape closes it in that pane and returns to the file list.
+  (left or right, following the active panel focus). Toggling again (or
+  Escape) only hides the view — a running command and its session keep
+  going in the background and reappear live when toggled back on. The
+  terminal's own Close button terminates the session.
 - The terminal is a real interactive PowerShell session (PTY) in the
   active pane's current directory: type directly in the terminal view —
   echo, prompt, Ctrl+C, arrow-key editing/history, Tab completion and
@@ -255,17 +264,17 @@ Release builds produce:
 
 - `MkCommander.exe` – standalone executable (WebView2 runtime required, which
   is present on current Windows 10/11 systems).
-- `MkCommander_3.7.11_x64-setup.exe` – NSIS installer.
-- `MkCommander_3.7.11_x64_en-US.msi` – MSI installer.
-- `MkCommander_3.7.11.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
+- `MkCommander_3.7.12_x64-setup.exe` – NSIS installer.
+- `MkCommander_3.7.12_x64_en-US.msi` – MSI installer.
+- `MkCommander_3.7.12.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
   Store format; identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`), created from the release EXE
   via `scripts/build-msix.ps1` (not part of `npm run build`).
 
-Current version: **3.7.11** (SemVer in Cargo/npm/Tauri, shown in the window
-title bar as `MkCommander v3.7.11`).
+Current version: **3.7.12** (SemVer in Cargo/npm/Tauri, shown in the window
+title bar as `MkCommander v3.7.12`).
 Versioning rule: versions are only bumped on explicit instruction — then
-the patch version increments by 1 (3.7.11 → 3.7.12 → …); see `CHANGELOG.md`.
+the patch version increments by 1 (3.7.12 → 3.7.13 → …); see `CHANGELOG.md`.
 
 Build outputs live under `src-tauri/target/release/` and
 `src-tauri/target/release/bundle/`.

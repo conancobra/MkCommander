@@ -63,7 +63,7 @@ class MkCommander {
 
     async start() {
         // Window title bar shows the program name plus the current version.
-        appWindow.setTitle("MkCommander v3.7.11").catch(() => {});
+        appWindow.setTitle("MkCommander v3.7.12").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";
@@ -3058,6 +3058,37 @@ class MkCommander {
         this.showContextMenuItems(items, x, y);
     }
 
+    // Free-field "New file": prompts for a name (sensible localized
+    // default), validates it, refuses existing names, creates the empty
+    // file in the pane's current folder and focuses it.
+    async showNewFileDialog(pane) {
+        if (pane.mode !== "local") return;
+        const name = await promptText(t("context.newFileTitle"), t("context.fileNameLabel"), t("context.newFileDefault"));
+        if (!name) return;
+        const trimmed = name.trim();
+        if (!trimmed || trimmed === "." || trimmed === ".." || trimmed.includes("/") || trimmed.includes("\\")) {
+            this.setStatus(t("context.invalidFileName"), true);
+            return;
+        }
+        const target = joinLocal(pane.localPath, trimmed);
+        try {
+            if (await invoke("path_exists", { path: target })) {
+                this.setStatus(t("context.fileExists", { name: trimmed }), true);
+                return;
+            }
+            await invoke("create_empty_file", { parent: pane.localPath, name: trimmed });
+        } catch (error) {
+            if (String(error?.message || error).includes("ALREADY_EXISTS")) {
+                this.setStatus(t("context.fileExists", { name: trimmed }), true);
+            } else {
+                this.reportError(t("context.newFileFailed"), error);
+            }
+            return;
+        }
+        this.setStatus(t("context.fileCreated", { name: trimmed }));
+        await pane.refresh({ focusPath: target });
+    }
+
     // Context menu for a free field (no entry under the cursor): paste
     // (local panes, enabled only when the clipboard holds files), new
     // folder, pane actions - and Properties of the current folder as the
@@ -3087,6 +3118,7 @@ class MkCommander {
         group((add) => {
             if (local) add(t("context.paste"), () => this.pasteFromClipboard(), pasteEnabled);
             if (!archive) add(t("context.newFolder"), () => this.createFolder());
+            if (local) add(t("context.newFile"), () => this.showNewFileDialog(pane));
         });
         group((add) => {
             if (pane.mode === "local") {

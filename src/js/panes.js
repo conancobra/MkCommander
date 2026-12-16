@@ -1,7 +1,7 @@
 // Dual-pane file list: local, remote and archive browsing.
 import { invoke } from "./api.js";
 import { t } from "./i18n.js";
-import { openModal } from "./dialogs.js";
+import { openModal, showConfirm } from "./dialogs.js";
 import { PreviewController } from "./preview.js";
 import {
     basename,
@@ -743,8 +743,7 @@ export class Pane {
         this.app.cloneJobs?.set(jobId, (payload) => {
             if (payload.line) this.app.setStatus(t("git.lineOutput", { line: payload.line }));
         });
-        try {
-            const result = await invoke("git_exec", { jobId, args, cwd: directory });
+        const handleGitResult = async (result) => {
             outputDialogOpened = true;
             if (result.success) {
                 if (this.mode === "local" && this.localPath === directory) {
@@ -763,9 +762,10 @@ export class Pane {
                 this.app.setStatus(`Git failed${code}${detail ? `: ${detail}` : ""}`, true);
             }
             this.showGitOutputDialog({ args, cwd: directory, result });
-        } catch (error) {
+        };
+        const showGitFailure = (detail) => {
             outputDialogOpened = true;
-            this.app.setStatus(t("git.failedGeneric", { error: error?.message || error }), true);
+            this.app.setStatus(t("git.failedGeneric", { error: detail }), true);
             this.showGitOutputDialog({
                 args,
                 cwd: directory,
@@ -773,9 +773,49 @@ export class Pane {
                     success: false,
                     exitCode: null,
                     stdout: "",
-                    stderr: String(error?.message || error),
+                    stderr: detail,
                 },
             });
+        };
+        try {
+            const result = await invoke("git_exec", { jobId, args, cwd: directory });
+            await handleGitResult(result);
+        } catch (error) {
+            const message = String(error?.message || error);
+            if (!message.includes("GIT_NOT_FOUND")) {
+                showGitFailure(message);
+                return;
+            }
+            // Git is missing: offer the winget installation, wait for it,
+            // then retry the original command once.
+            const confirmed = await showConfirm(
+                t("git.missingTitle"),
+                t("git.missingMessage"),
+                { okLabel: t("git.installButton") },
+            );
+            if (!confirmed) {
+                showGitFailure(t("git.missingMessage"));
+                return;
+            }
+            this.app.showProgress(t("git.installingTitle"), t("git.installingMessage"));
+            try {
+                await invoke("install_git");
+            } catch (installError) {
+                this.app.closeProgress();
+                this.app.setStatus(t("git.installFailed"), true);
+                showGitFailure(String(installError?.message || installError));
+                return;
+            }
+            this.app.closeProgress();
+            try {
+                const retry = await invoke("git_exec", { jobId, args, cwd: directory });
+                this.app.setStatus(t("git.installedMessage"));
+                await handleGitResult(retry);
+            } catch (retryError) {
+                const retryMessage = String(retryError?.message || retryError);
+                this.app.setStatus(t("git.installFailed"), true);
+                showGitFailure(retryMessage.includes("GIT_NOT_FOUND") ? t("git.installFailed") : retryMessage);
+            }
         } finally {
             this.cloning = false;
             if (this.gitRunButton) this.gitRunButton.disabled = false;

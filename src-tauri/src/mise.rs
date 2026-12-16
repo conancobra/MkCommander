@@ -156,6 +156,9 @@ fn find_mise() -> Option<PathBuf> {
     }
     if let Some(home) = dirs::home_dir() {
         candidates.push(home.join(".local").join("bin").join(executable_name()));
+        candidates.push(
+            home.join(".local").join("share").join("mise").join("bin").join(executable_name()),
+        );
         candidates.push(home.join(".cargo").join("bin").join(executable_name()));
     }
     #[cfg(windows)]
@@ -175,6 +178,8 @@ fn find_mise() -> Option<PathBuf> {
                     .join("mise")
                     .join("mise.exe"),
             );
+            // Official PowerShell installer location (%LOCALAPPDATA%\mise\bin).
+            candidates.push(local.join("mise").join("bin").join(executable_name()));
             let packages = local.join("Microsoft").join("WinGet").join("Packages");
             if let Ok(entries) = std::fs::read_dir(&packages) {
                 for entry in entries.flatten() {
@@ -588,12 +593,72 @@ fn white_space(args: &[&str]) -> Vec<String> {
     args.iter().map(|arg| (*arg).to_string()).collect()
 }
 
+fn powershell_program() -> PathBuf {
+    find_in_path("powershell.exe")
+        .or_else(|| {
+            env::var_os("SystemRoot").map(|root| {
+                PathBuf::from(root)
+                    .join("System32")
+                    .join("WindowsPowerShell")
+                    .join("v1.0")
+                    .join("powershell.exe")
+            })
+        })
+        .unwrap_or_else(|| PathBuf::from("powershell.exe"))
+}
+
+/// Adds the mise shims directory to the persistent Windows user PATH and
+/// activates mise in the spawned PowerShell (exact user-supplied script).
+const MISE_PATH_INSTALL_SCRIPT: &str = r#"# Mise-Shims dauerhaft zum Windows-Benutzer-PATH hinzufügen
+$miseShims = "$env:LOCALAPPDATA\mise\shims"
+
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+
+if (($userPath -split ";") -notcontains $miseShims) {
+    $newPath = if ($userPath) {
+        "$userPath;$miseShims"
+    } else {
+        $miseShims
+    }
+
+    [Environment]::SetEnvironmentVariable("Path", $newPath, "User")
+}
+
+# Für die aktuelle PowerShell sofort aktivieren
+$env:Path = "$miseShims;$env:Path"
+
+# Mise für PowerShell aktivieren
+mise activate pwsh | Out-String | Invoke-Expression
+"#;
+
+/// Prepends the located mise directory to this process's PATH so child
+/// processes started afterwards resolve `mise` directly. Runs after a
+/// successful installation (the GUI process still has its launch PATH).
+fn refresh_process_path_with_mise() {
+    let Some(mise) = find_mise() else {
+        return;
+    };
+    let Some(dir) = mise.parent() else {
+        return;
+    };
+    let current = env::var_os("PATH").unwrap_or_default();
+    if env::split_paths(&current).any(|entry| entry == dir) {
+        return;
+    }
+    let mut paths = vec![dir.to_path_buf()];
+    paths.extend(env::split_paths(&current));
+    if let Ok(joined) = env::join_paths(paths) {
+        env::set_var("PATH", joined);
+    }
+}
+
 fn install_mise(
     app: &AppHandle,
     job_id: &str,
     cancel: Arc<AtomicBool>,
 ) -> Result<MiseInstallOutcome, String> {
     if find_mise().is_some() {
+        refresh_process_path_with_mise();
         return Ok(MiseInstallOutcome {
             success: true,
             status: build_status(),
@@ -611,72 +676,66 @@ fn install_mise(
         });
     }
 
-    if let Some(winget) = find_in_path("winget.exe") {
-        emit_note(app, job_id, "Trying winget (jdx.mise)...");
-        let args = white_space(&[
-            "install",
-            "--id",
-            "jdx.mise",
-            "--exact",
-            "--silent",
-            "--accept-package-agreements",
-            "--accept-source-agreements",
-            "--disable-interactivity",
-        ]);
-        let result = run_process(app, job_id, &winget, &args, cancel.clone())?;
-        if result.cancelled {
-            return Ok(MiseInstallOutcome {
-                success: false,
-                status: build_status(),
-                message: "Installation cancelled.".to_string(),
-            });
-        }
-        if !result.success && find_mise().is_none() {
-            attempts.push(format!(
-                "winget failed with exit code {}.",
-                result.exit_code.unwrap_or(-1)
-            ));
-        }
-    } else {
-        emit_note(app, job_id, "winget was not found; using the official installer.");
+    // Primary path: the official PowerShell installer (updates itself
+    // cleanly, unlike a static winget snapshot).
+    emit_note(app, job_id, "Trying the official mise PowerShell installer...");
+    let powershell = powershell_program();
+    let args = white_space(&[
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; irm https://mise.run/powershell | iex",
+    ]);
+    let result = run_process(app, job_id, &powershell, &args, cancel.clone())?;
+    if result.cancelled {
+        return Ok(MiseInstallOutcome {
+            success: false,
+            status: build_status(),
+            message: "Installation cancelled.".to_string(),
+        });
+    }
+    if !result.success && find_mise().is_none() {
+        attempts.push(format!(
+            "the official installer failed with exit code {}.",
+            result.exit_code.unwrap_or(-1)
+        ));
     }
 
+    // Fallback: winget (jdx.mise).
     if find_mise().is_none() && !cancel.load(Ordering::SeqCst) {
-        emit_note(app, job_id, "Trying the official mise PowerShell installer...");
-        let powershell = find_in_path("powershell.exe")
-            .or_else(|| {
-                env::var_os("SystemRoot").map(|root| {
-                    PathBuf::from(root)
-                        .join("System32")
-                        .join("WindowsPowerShell")
-                        .join("v1.0")
-                        .join("powershell.exe")
-                })
-            })
-            .unwrap_or_else(|| PathBuf::from("powershell.exe"));
-        let args = white_space(&[
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; irm https://mise.run/powershell | iex",
-        ]);
-        let result = run_process(app, job_id, &powershell, &args, cancel.clone())?;
-        if result.cancelled {
-            return Ok(MiseInstallOutcome {
-                success: false,
-                status: build_status(),
-                message: "Installation cancelled.".to_string(),
-            });
-        }
-        if !result.success && find_mise().is_none() {
-            attempts.push(format!(
-                "the official installer failed with exit code {}.",
-                result.exit_code.unwrap_or(-1)
-            ));
+        if let Some(winget) = find_in_path("winget.exe") {
+            emit_note(app, job_id, "Trying winget (jdx.mise)...");
+            let args = white_space(&[
+                "install",
+                "--id",
+                "jdx.mise",
+                "--exact",
+                "--silent",
+                "--accept-package-agreements",
+                "--accept-source-agreements",
+                "--disable-interactivity",
+            ]);
+            let result = run_process(app, job_id, &winget, &args, cancel.clone())?;
+            if result.cancelled {
+                return Ok(MiseInstallOutcome {
+                    success: false,
+                    status: build_status(),
+                    message: "Installation cancelled.".to_string(),
+                });
+            }
+            if !result.success && find_mise().is_none() {
+                attempts.push(format!(
+                    "winget failed with exit code {}.",
+                    result.exit_code.unwrap_or(-1)
+                ));
+            }
+        } else {
+            attempts.push("winget was not found.".to_string());
         }
     }
 
+    refresh_process_path_with_mise();
     let status = build_status();
     if status.installed {
         Ok(MiseInstallOutcome {
@@ -753,6 +812,50 @@ pub async fn mise_install(
         .map_err(|error| format!("mise install task failed: {error}"))?;
     state.clear_cancellation(&job_id);
     result
+}
+
+/// Runs the PATH-install PowerShell script (streams into the mise
+/// console via the shared mise-output channel, cancellable like other
+/// mise jobs) and afterwards prepends the shims dir to this process's
+/// PATH as well.
+#[tauri::command]
+pub async fn mise_path_install(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job_id: String,
+) -> Result<MiseResult, String> {
+    let cancel = state.cancellation(&job_id);
+    state.clear_cancellation(&job_id);
+    let value = job_id.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let powershell = powershell_program();
+        let args = white_space(&[
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            MISE_PATH_INSTALL_SCRIPT,
+        ]);
+        run_process(&app, &value, &powershell, &args, cancel)
+    })
+    .await
+    .map_err(|error| format!("mise PATH install task failed: {error}"))?;
+    state.clear_cancellation(&job_id);
+    let result = result?;
+    if result.success {
+        if let Some(local) = env::var_os("LOCALAPPDATA") {
+            let shims = PathBuf::from(local).join("mise").join("shims");
+            let current = env::var_os("PATH").unwrap_or_default();
+            if !env::split_paths(&current).any(|entry| entry == shims) {
+                let mut paths = vec![shims];
+                paths.extend(env::split_paths(&current));
+                if let Ok(joined) = env::join_paths(paths) {
+                    env::set_var("PATH", joined);
+                }
+            }
+        }
+    }
+    Ok(result)
 }
 
 #[tauri::command]

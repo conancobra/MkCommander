@@ -2,13 +2,36 @@
 
 ## Versioning rule
 
-Plain SemVer `X.Y.Z` (currently 3.7.11): versions are only bumped and
+Plain SemVer `X.Y.Z` (currently 3.7.12): versions are only bumped and
 released on explicit instruction — then the **patch** component increments
 by 1 (3.7.0 → 3.7.1 → 3.7.2 …); stored and displayed forms are identical.
 (Earlier entries 3.00–3.07 used a two-digit display scheme.) On each bump update
 `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package.json`
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
+
+## 3.7.12
+
+- Mise installation now prefers the official PowerShell installer
+  (`irm https://mise.run/powershell | iex`, winget only as fallback),
+  refreshes the PATH afterwards and also locates installer-placed
+  binaries under `%LOCALAPPDATA%\mise\bin`.
+- Free-field context menu gained **New file**: a name prompt with a
+  localized default, validation and existence checks, creates the empty
+  file in the current folder and focuses it.
+- Git bar: when `git` is missing, a localized dialog offers installing
+  it via winget (`Git.Git`); the original command is then retried once.
+  `git_program` also probes the standard Git install locations.
+- The mise dialog can be minimized with its title-bar `_` button:
+  minimizing is a real close with preserved state (running job, packages,
+  console output), so the main window stays fully operable; a floating
+  chip (pulsing on completion) or reopening restores the window with its
+  full history. New **Path install** button adds the mise shims to the
+  persistent user PATH and activates mise for PowerShell.
+- Tools → Terminal now only hides/shows the terminal view: running
+  commands and the PTY session continue in the background (the head
+  Close button still terminates the session), and there is no yellow
+  focus frame around the terminal area anymore.
 
 ## 3.7.11
 

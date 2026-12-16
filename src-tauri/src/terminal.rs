@@ -394,9 +394,86 @@ fn validate_git_args(args: &[String]) -> Result<(), String> {
 }
 
 fn git_program() -> Result<PathBuf, String> {
-    find_in_path("git.exe")
-        .or_else(|| find_in_path("git"))
-        .ok_or_else(|| "Git is not installed or not on PATH.".to_string())
+    if let Some(found) = find_in_path("git.exe").or_else(|| find_in_path("git")) {
+        return Ok(found);
+    }
+    // Standard installation locations - the GUI process PATH is captured
+    // at launch and may not contain Git yet (e.g. right after installing).
+    let mut candidates = Vec::new();
+    if let Some(program_files) = std::env::var_os("ProgramFiles") {
+        let base = PathBuf::from(program_files);
+        candidates.push(base.join("Git").join("cmd").join("git.exe"));
+        candidates.push(base.join("Git").join("bin").join("git.exe"));
+    }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        candidates.push(
+            PathBuf::from(local)
+                .join("Programs")
+                .join("Git")
+                .join("cmd")
+                .join("git.exe"),
+        );
+    }
+    candidates
+        .into_iter()
+        .find(|candidate| candidate.is_file())
+        .ok_or_else(|| "GIT_NOT_FOUND: Git is not installed or not on PATH.".to_string())
+}
+
+/// Installs Git for Windows via winget (blocking; the frontend shows its
+/// own progress dialog and then retries the original Git command).
+/// Afterwards the Git directory is prepended to this process's PATH so
+/// subsequent commands resolve `git` directly.
+#[tauri::command]
+pub async fn install_git() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let winget = find_in_path("winget.exe")
+            .or_else(|| find_in_path("winget"))
+            .ok_or_else(|| "winget was not found on PATH.".to_string())?;
+        let output = std::process::Command::new(winget)
+            .args([
+                "install",
+                "--id",
+                "Git.Git",
+                "-e",
+                "--source",
+                "winget",
+                "--accept-package-agreements",
+                "--accept-source-agreements",
+                "--disable-interactivity",
+            ])
+            .output()
+            .map_err(|error| error.to_string())?;
+        if !output.status.success() {
+            let detail = format!(
+                "{}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let detail = detail.trim();
+            return Err(if detail.is_empty() {
+                format!("winget failed with exit code {}.", output.status.code().unwrap_or(-1))
+            } else {
+                detail.to_string()
+            });
+        }
+        // Make the freshly installed Git resolvable in this process.
+        if let Ok(program) = git_program() {
+            if let Some(dir) = program.parent() {
+                let current = std::env::var_os("PATH").unwrap_or_default();
+                if !std::env::split_paths(&current).any(|entry| entry == dir) {
+                    let mut paths = vec![dir.to_path_buf()];
+                    paths.extend(std::env::split_paths(&current));
+                    if let Ok(joined) = std::env::join_paths(paths) {
+                        std::env::set_var("PATH", joined);
+                    }
+                }
+            }
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|error| format!("Git installation task failed: {error}"))?
 }
 
 /// Runs an allowlisted Git command inside `cwd`, streaming output via the

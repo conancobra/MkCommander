@@ -53,6 +53,7 @@ const CONTEXT_LABEL_KEYS = [
 const FOLDER_CONTEXT_LABEL_KEYS = [
   "context.paste",
   "context.newFolder",
+  "context.newFile",
   "context.toggleHiddenFiles",
   "context.refresh",
   "context.leaveArchive",

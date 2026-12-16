@@ -877,6 +877,35 @@ select:focus {
     color: #d6dbe1;
 }
 
+/* ---------- Mise dialog minimize / background chip ---------- */
+.dialog-min-btn {
+    float: right;
+    margin-top: -2px;
+    padding: 0 10px;
+    line-height: 1.3;
+}
+
+.mise-restore-chip {
+    position: fixed;
+    right: 14px;
+    bottom: 14px;
+    z-index: 900;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+}
+
+.mise-restore-chip.hidden {
+    display: none;
+}
+
+.mise-restore-chip.attention {
+    animation: mise-chip-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes mise-chip-pulse {
+    0%, 100% { background: var(--accent); }
+    50% { background: #ffe58a; }
+}
+
 /* ---------- Dialogs ---------- */
 dialog {
     background: var(--panel);
@@ -1606,9 +1635,11 @@ dialog.mise-modal {
     height: 100%;
 }
 
+/* Deliberately no yellow focus frame around the terminal output: the
+   xterm cursor already shows keyboard focus, and the accent outline
+   read as an "active window" highlight around the whole pane half. */
 .terminal-output:focus-within {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
+    outline: none;
 }
 
 /* ---------- Git clone bar (bottom of each pane) ---------- */
