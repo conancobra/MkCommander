@@ -36,22 +36,42 @@ export function createConsole(pre) {
     };
 }
 
-const view = {
-    app: null,
-    panelEl: null,
-    hostPaneEl: null,
-    cwdEl: null,
-    outputEl: null,
-    term: null,
-    fitAddon: null,
-    decoder: null,
-    resizeObserver: null,
-    lastSize: null,
-    sessionId: null,
-    cwd: "",
-    open: false,
-    listenerReady: false,
-};
+// One independent terminal view per pane (left/right), keyed by the pane
+// object itself so pane swaps keep each terminal with its own half.
+// Both terminals can be visible and running at the same time; toggling
+// only ever affects the currently active pane's view.
+const views = new Map();
+let listenerReady = false;
+let escapeRegistered = false;
+let lastApp = null;
+
+function createPaneView(pane) {
+    return {
+        app: null,
+        pane,
+        panelEl: null,
+        hostPaneEl: null,
+        cwdEl: null,
+        outputEl: null,
+        term: null,
+        fitAddon: null,
+        decoder: null,
+        resizeObserver: null,
+        lastSize: null,
+        sessionId: null,
+        cwd: "",
+        open: false,
+    };
+}
+
+function viewFor(pane) {
+    let view = views.get(pane);
+    if (!view) {
+        view = createPaneView(pane);
+        views.set(pane, view);
+    }
+    return view;
+}
 
 function base64ToBytes(data) {
     const binary = atob(data);
@@ -61,12 +81,15 @@ function base64ToBytes(data) {
 }
 
 async function ensureListener() {
-    if (view.listenerReady) return;
-    view.listenerReady = true;
+    if (listenerReady) return;
+    listenerReady = true;
     await listen("terminal-output", (event) => {
         const payload = event.payload || {};
-        if (!view.sessionId || payload.jobId !== view.sessionId) return;
         if (typeof payload.data !== "string" || !payload.data) return;
+        // Route by session id to the owning pane's terminal (both
+        // terminals may be running at once).
+        const view = [...views.values()].find((candidate) => candidate.sessionId && candidate.sessionId === payload.jobId);
+        if (!view) return;
         // Streaming decode: incomplete multi-byte sequences at chunk
         // borders are held by the decoder instead of becoming replacement
         // characters, and escape sequences stay intact for xterm.
@@ -87,7 +110,7 @@ function errorText(error) {
 }
 
 /** Sends one input chunk to the PTY. This is the ONLY write path. */
-function sendToPty(data) {
+function sendToPty(view, data) {
     const sessionId = view.sessionId;
     if (!sessionId || !data) return;
     invoke("terminal_write", { sessionId, line: data }).catch((error) => {
@@ -99,7 +122,7 @@ function sendToPty(data) {
     });
 }
 
-function fitTerminal() {
+function fitTerminal(view) {
     if (!view.open || !view.term || !view.fitAddon || !view.outputEl) return null;
     // FitAddon needs a visible element; during open the class is already set.
     if (!view.outputEl.clientWidth || !view.outputEl.clientHeight) return null;
@@ -119,15 +142,12 @@ function fitTerminal() {
 function ensureView(app, targetPane) {
     const paneEl = targetPane?.el || app.rightPane?.el;
     if (!paneEl) return null;
+    const view = viewFor(targetPane);
     view.app = app;
+    lastApp = app;
 
     if (view.panelEl) {
-        // Move the single terminal panel into the requested (active) pane.
-        if (view.panelEl.parentElement !== paneEl) {
-            const footer = paneEl.querySelector(".list-footer");
-            if (footer) footer.before(view.panelEl);
-            else paneEl.appendChild(view.panelEl);
-        }
+        // Each pane keeps its own panel forever (never moved between panes).
         view.hostPaneEl = paneEl;
         return view.panelEl;
     }
@@ -151,14 +171,18 @@ function ensureView(app, targetPane) {
     view.cwdEl = panel.querySelector(".terminal-cwd");
     view.outputEl = panel.querySelector(".terminal-output");
 
-    panel.querySelector(".terminal-close")?.addEventListener("click", () => closeTerminalSession(view.app));
+    panel.querySelector(".terminal-close")?.addEventListener("click", () => closeTerminalSession(view));
 
-    // Escape closes the terminal view (unless a modal dialog sits on top).
-    // Registered once, here at view creation.
-    document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape" || !view.open || isDialogOpen()) return;
-        toggleTerminal(view.app);
-    });
+    // Escape hides the active pane's terminal view (unless a modal dialog
+    // sits on top). Registered once for the whole module.
+    if (!escapeRegistered) {
+        escapeRegistered = true;
+        document.addEventListener("keydown", (event) => {
+            if (event.key !== "Escape" || isDialogOpen()) return;
+            const activeView = lastApp ? views.get(lastApp.activePane) : null;
+            if (activeView?.open) toggleTerminal(activeView.app);
+        });
+    }
 
     return panel;
 }
@@ -168,7 +192,7 @@ function ensureView(app, targetPane) {
  * visible (after the `terminal-open` class is set), otherwise xterm
  * measures a character size of 0 in the hidden panel.
  */
-function ensureTerminalEmulator() {
+function ensureTerminalEmulator(view) {
     if (view.term || !view.outputEl) return;
     // Real terminal emulation (vendored xterm.js; see scripts/vendor.mjs).
     const term = new Terminal({
@@ -198,11 +222,22 @@ function ensureTerminalEmulator() {
     // would otherwise only scroll its viewport).
     term.attachCustomKeyEventHandler((event) => {
         if (event.type !== "keydown") return true;
+        if (event.key === "Tab") {
+            // Tab belongs to the window, not the shell: switch the
+            // focused half (to its terminal or its file list) instead of
+            // sending a tab character to the PTY. Handled and stopped
+            // here so the document-level Tab shortcut does not switch a
+            // second time. Neither session is touched by this.
+            event.preventDefault();
+            event.stopPropagation();
+            view.app?.switchPane?.();
+            return false;
+        }
         if (event.key === "Escape" || event.altKey || /^F\d{1,2}$/.test(event.key || "")) {
             return false;
         }
         if (event.key === "PageUp" || event.key === "PageDown") {
-            sendToPty(event.key === "PageUp" ? "\u001b[5~" : "\u001b[6~");
+            sendToPty(view, event.key === "PageUp" ? "\u001b[5~" : "\u001b[6~");
             return false;
         }
         return true;
@@ -215,22 +250,22 @@ function ensureTerminalEmulator() {
         if (!view.sessionId) {
             // Session ended (e.g. shell exited): Enter restarts it, other
             // keys are ignored silently instead of spamming write errors.
-            if (data === "\r" || data === "\n") restartTerminal();
+            if (data === "\r" || data === "\n") restartTerminal(view);
             return;
         }
-        sendToPty(data);
+        sendToPty(view, data);
     });
 
     // Keep the PTY size in sync with the visible terminal size.
     if (typeof ResizeObserver !== "undefined") {
-        view.resizeObserver = new ResizeObserver(() => fitTerminal());
+        view.resizeObserver = new ResizeObserver(() => fitTerminal(view));
         view.resizeObserver.observe(view.outputEl);
     }
 
 }
 
-async function restartTerminal() {
-    const size = fitTerminal();
+async function restartTerminal(view) {
+    const size = fitTerminal(view);
     try {
         view.sessionId = await invoke("terminal_open", {
             cwd: view.cwd,
@@ -260,12 +295,12 @@ function resolveCwd(app, targetPane) {
 }
 
 /**
- * Terminates the terminal session and hides the view (the head close
- * button). Distinct from toggleTerminal: toggling only hides/shows the
- * view while a running command and its session continue in the
- * background.
+ * Terminates this pane's terminal session and hides its view (the head
+ * close button of that pane's terminal). Distinct from toggleTerminal:
+ * toggling only hides/shows the active pane's view while its session
+ * continues in the background.
  */
-function closeTerminalSession(app) {
+function closeTerminalSession(view) {
     view.open = false;
     const sessionId = view.sessionId;
     view.sessionId = null;
@@ -274,30 +309,48 @@ function closeTerminalSession(app) {
     if (sessionId) {
         invoke("terminal_close", { sessionId }).catch(() => {});
     }
-    app?.activePane?.body?.focus?.({ preventScroll: true });
+    (view.pane?.body ?? view.app?.activePane?.body)?.focus?.({ preventScroll: true });
 }
 
 /**
- * Toggles the terminal view in the currently active pane (Extras ->
- * Terminal). Toggling while visible only hides the view - the PTY
- * session keeps running and its output keeps accumulating in xterm.
- * Toggling again shows the existing session (refitted to the pane);
- * a new session is started only when none exists (first open, or after
- * the head close button terminated it).
+ * Focuses the given pane's terminal if it is open (used on Tab pane
+ * switching so keyboard input passes cleanly to the other half's
+ * terminal instead of the file list). Returns whether focus moved;
+ * the other pane's session/view state is never touched.
+ */
+export function focusTerminalForPane(pane) {
+    const view = views.get(pane);
+    if (!view?.open || !view.term) return false;
+    view.term.focus();
+    return true;
+}
+
+/**
+ * Toggles the terminal view of the currently active pane only (Extras ->
+ * Terminal). Each pane owns an independent terminal: opening one half
+ * never touches the other half's terminal, and both can be visible and
+ * running at the same time. Toggling while visible hides only that
+ * pane's view - its PTY session keeps running and its output keeps
+ * accumulating in xterm. Toggling again shows the existing session
+ * (refitted to the pane); a new session is started only when none
+ * exists for that pane (first open, or after its head close button
+ * terminated it).
  */
 export async function toggleTerminal(app) {
     if (!app?.rightPane?.el) return;
-    view.app = app;
+    lastApp = app;
 
-    if (view.open) {
-        view.open = false;
-        view.hostPaneEl?.classList.remove("terminal-open");
+    const targetPane = app.activePane ?? app.rightPane;
+    const existingView = views.get(targetPane);
+    if (existingView?.open) {
+        existingView.open = false;
+        existingView.hostPaneEl?.classList.remove("terminal-open");
         app.activePane?.body?.focus?.({ preventScroll: true });
         return;
     }
 
-    const targetPane = app.activePane ?? app.rightPane;
     if (!ensureView(app, targetPane)) return;
+    const view = views.get(targetPane);
     const paneEl = targetPane.el;
 
     await ensureListener();
@@ -313,7 +366,7 @@ export async function toggleTerminal(app) {
     view.open = true;
     paneEl.classList.add("terminal-open");
     // First open only: create xterm while visible so it measures correctly.
-    ensureTerminalEmulator();
+    ensureTerminalEmulator(view);
     if (view.cwdEl) {
         view.cwdEl.textContent = cwd || t("terminal.home");
         view.cwdEl.title = cwd || t("terminal.homeDirectory");
@@ -321,7 +374,7 @@ export async function toggleTerminal(app) {
 
     // Fit first (panel is visible now); fitTerminal also resizes a
     // still-running PTY when the pane size changed while hidden.
-    const size = fitTerminal();
+    const size = fitTerminal(view);
     if (existingSession) {
         view.term?.focus();
         return;

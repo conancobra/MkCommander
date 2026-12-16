@@ -1,17 +1,17 @@
 # MkCommander – Technical documentation
 
-This document describes the implementation of MkCommander 3.7.12, the Rust +
+This document describes the implementation of MkCommander 3.7.13, the Rust +
 Tauri 2 rewrite of the JavaFX application CsCommander. It covers architecture,
 module responsibilities, data flow, security decisions, build and packaging,
 and known limitations.
 
-Last updated: 13 December 2026.
+Last updated: 16 December 2026.
 
-Versioning: plain SemVer `X.Y.Z` (currently **3.7.12**); versions are only
+Versioning: plain SemVer `X.Y.Z` (currently **3.7.13**); versions are only
 bumped on explicit instruction — then the patch component increments
-by 1 (3.7.12 → 3.7.13 …), and the
+by 1 (3.7.13 → 3.7.14 …), and the
 displayed form equals the stored form. The window title
-bar shows program name plus stored form (`MkCommander v3.7.12`, from
+bar shows program name plus stored form (`MkCommander v3.7.13`, from
 `tauri.conf.json` and reinforced via `setTitle` in `main.js`).
 `node scripts/check-version.mjs` verifies that all version locations
 (Cargo, Tauri config/title, npm + lockfiles, About text, installer names
@@ -308,6 +308,14 @@ Thin wrapper over `window.__TAURI__.core.invoke`.
 
 - Text rendering with encoding label, image via `convertFileSrc`, PDF.js with
   page controls and zoom, audio/video elements with play/pause.
+- Image viewer zoom: `imageState` holds the shown `<img>`, its natural size
+  and the current factor (clamped 10 % - 800 %); `applyImageZoom()` sets
+  explicit pixel dimensions and adjusts `scrollLeft`/`scrollTop` so the
+  point under the anchor (mouse pointer, pinch midpoint, viewport centre)
+  stays fixed. Inputs: `+`/`=`/`-` and numpad via `handlePreviewKey`, wheel
+  (non-passive, pointer-anchored), two-finger pinch (`touchstart`/
+  `touchmove`, one finger pans through native scrolling) and `0`/
+  double-click for fit-to-window. The factor is shown in `.preview-zoom`.
 - Preview replaces the list in the opposite pane; “Show file list” closes it.
 - Remote preview uses a downloaded temp file cached by remote path.
 - Keyboard: `focusableControls()` lists the preview-panel stops (head
@@ -373,9 +381,15 @@ Thin wrapper over `window.__TAURI__.core.invoke`.
   rehydrated into a fresh dialog on restore via the floating chip -
   pulsing on completion - or by reopening the menu entry), and
   its Path-install footer action runs the user-PATH shims script in
-  PowerShell (`mise_path_install`). Terminal toggling only hides/shows
-  the view (`closeTerminalSession` on the head Close button is the
-  terminating path; output keeps accumulating in xterm while hidden). When `git` is missing, the Git bar
+  PowerShell (`mise_path_install`). Each pane owns an independent
+  terminal (`views` keyed by pane in terminal.js; output routed by
+  session id; the backend keeps one PTY session per half in a
+  `HashMap` in `state.terminal` - opening/closing one never touches
+  the other; Tab pane switching focuses the target pane's open
+  terminal via `focusTerminalForPane`): Tools → Terminal toggles only the active pane's view, the
+  other pane's terminal stays visible and running, and the head Close
+  button terminates just that pane's session (`closeTerminalSession`);
+  output keeps accumulating in xterm while a view is hidden. When `git` is missing, the Git bar
   offers a winget installation (`install_git`, Git.Git) and retries the
   original command once afterwards; `git_program` also probes the
   standard Git install locations. Mise installation now prefers the
@@ -488,9 +502,9 @@ Groups:
   Copy/Close, “Command executed successfully (exit code 0).” for silent
   successes, exit-code line on failure). The backend
   `validate_git_args` mirrors the same allowlist as the security
-  boundary. One
-  interactive PTY PowerShell session (`terminal.rs` via `portable-pty`,
-  stored in `AppState`): keystrokes go raw to the PTY (exactly once per
+  boundary. Independent interactive PTY PowerShell sessions per pane half
+  (`terminal.rs` via `portable-pty`, stored by session id in a `HashMap` in
+  `AppState`): keystrokes go raw to the PTY (exactly once per
   keystroke via xterm.js `onData`), raw output bytes stream base64-encoded
   via the `terminal-output` event and are rendered by vendored xterm.js
   (`src/vendor/xterm`, copied by `scripts/vendor.mjs`), which handles
@@ -498,11 +512,13 @@ Groups:
   `TextDecoder` prevents replacement characters at chunk borders; the
   FitAddon plus `terminal_resize` keep the PTY size in sync. The line
   console (`createConsole` in `src/js/terminal.js`) is used by the mise
-  dialog only. The terminal panel is moved into the currently
-  active pane (`app.activePane`, left or right) on open and its directory is
-  passed as `cwd`; toggling only adds a `terminal-open` class to that pane;
-  panel focus/keyboard logic is unchanged (Escape closes the view when no
-  dialog is open).
+  dialog only. Each pane owns its own terminal panel and view; the active
+  pane's directory is passed as `cwd`; toggling only adds a `terminal-open`
+  class to that pane without touching the other half's session (Escape
+  hides the active view when no dialog is open). Tab inside a terminal is
+  intercepted by xterm's custom key handler: it stops the event, sends
+  nothing to the PTY and calls `switchPane()`, which moves focus to the
+  other half's terminal (or file list) via `focusTerminalForPane`.
 
 Events:
 
@@ -560,9 +576,9 @@ clone only needs `npm install`.
 
 - `src-tauri/target/release/mkcommander.exe` and the Tauri launcher
   `MkCommander.exe` app.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.12_x64-setup.exe`.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.12_x64_en-US.msi`.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.12.0_x64.msix` (and
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.13_x64-setup.exe`.
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.13_x64_en-US.msi`.
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.13.0_x64.msix` (and
   `.msixupload`) via `scripts/build-msix.ps1` — MSIX for the Microsoft
   Store with the Partner Center identity (`ConanCobra.MkCommander`,
   publisher `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`, package family

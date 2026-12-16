@@ -666,6 +666,25 @@ select:focus {
     margin: auto;
 }
 
+/* Zoomable image viewer: the explicit pixel size set by preview.js must
+   win over the fit caps above, and the flex centering must not hide the
+   left/top overflow (auto margins still center the image while it is
+   smaller than the viewer). One finger pans via native scrolling; pinch
+   is handled in JS, so the browser's page pinch is disabled. */
+.preview-content.image-preview {
+    align-items: flex-start;
+    justify-content: flex-start;
+    touch-action: pan-x pan-y;
+}
+
+.preview-content.image-preview img {
+    max-width: none;
+    max-height: none;
+    object-fit: fill;
+    margin: auto;
+    cursor: zoom-in;
+}
+
 .preview-content pre {
     margin: 0;
     padding: 8px;

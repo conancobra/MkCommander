@@ -15,7 +15,9 @@ pub struct AppState {
     pub remote: Arc<Mutex<Option<RemoteConnection>>>,
     pub archives: Arc<Mutex<HashMap<String, ArchiveSession>>>,
     pub cancellations: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
-    pub terminal: Arc<Mutex<Option<TerminalSession>>>,
+    /// Live terminal sessions by id - one independent PTY per pane half
+    /// (left and right terminals run side by side).
+    pub terminal: Arc<Mutex<HashMap<String, TerminalSession>>>,
 }
 
 impl AppState {
@@ -25,7 +27,7 @@ impl AppState {
             remote: Arc::new(Mutex::new(None)),
             archives: Arc::new(Mutex::new(HashMap::new())),
             cancellations: Arc::new(Mutex::new(HashMap::new())),
-            terminal: Arc::new(Mutex::new(None)),
+            terminal: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 

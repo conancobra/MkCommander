@@ -114,16 +114,16 @@ pub fn terminal_open(
 ) -> Result<String, String> {
     let directory = normalize_cwd(&cwd);
 
-    let mut slot = state.terminal.lock().map_err(|_| "Terminal state locked.".to_string())?;
-    if let Some(mut old) = slot.take() {
-        stop_session(&mut old);
-    }
-
+    // Sessions are independent per pane half: opening a terminal never
+    // stops another pane's session. The counter keeps ids unique even
+    // when both halves open within the same millisecond.
+    static SESSION_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let millis = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_millis())
         .unwrap_or(0);
-    let session_id = format!("terminal-{millis}");
+    let sequence = SESSION_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let session_id = format!("terminal-{millis}-{sequence}");
 
     let pty_system = native_pty_system();
     let pair = pty_system
@@ -178,13 +178,17 @@ pub fn terminal_open(
         }
     });
 
-    *slot = Some(TerminalSession {
-        id: session_id.clone(),
-        child,
-        killer,
-        writer: Some(writer),
-        master,
-    });
+    let mut sessions = state.terminal.lock().map_err(|_| "Terminal state locked.".to_string())?;
+    sessions.insert(
+        session_id.clone(),
+        TerminalSession {
+            id: session_id.clone(),
+            child,
+            killer,
+            writer: Some(writer),
+            master,
+        },
+    );
     Ok(session_id)
 }
 
@@ -192,11 +196,10 @@ pub fn terminal_open(
 /// arrow-key escapes) to the PTY exactly as given - no newline is added.
 #[tauri::command]
 pub fn terminal_write(state: State<'_, AppState>, session_id: String, line: String) -> Result<(), String> {
-    let mut slot = state.terminal.lock().map_err(|_| "Terminal state locked.".to_string())?;
+    let mut sessions = state.terminal.lock().map_err(|_| "Terminal state locked.".to_string())?;
     let write_result = {
-        let session = slot
-            .as_mut()
-            .filter(|session| session.id == session_id)
+        let session = sessions
+            .get_mut(&session_id)
             .ok_or_else(|| "Terminal session is not running. Reopen the terminal.".to_string())?;
         let writer = session
             .writer
@@ -208,11 +211,16 @@ pub fn terminal_write(state: State<'_, AppState>, session_id: String, line: Stri
         Ok(()) => Ok(()),
         Err(error) => {
             // Broken pipe (e.g. os error 232): the shell has exited. Drop
-            // the dead session instead of reporting the same error on every
+            // only this dead session (the other pane's terminal keeps
+            // running) instead of reporting the same error on every
             // following keystroke; the UI shows the ended state once and
             // can restart the shell with Enter.
             eprintln!("[terminal] session {session_id} write failed, marking ended: {error}");
-            if let Some(mut dead) = slot.take() {
+            // Release the lock before waiting for the dead child so the
+            // other pane's terminal is never blocked by this cleanup.
+            let dead = sessions.remove(&session_id);
+            drop(sessions);
+            if let Some(mut dead) = dead {
                 stop_session(&mut dead);
             }
             Err(format!("Terminal session has ended ({error}). Press Enter to restart it."))
@@ -588,10 +596,9 @@ pub fn terminal_resize(
     cols: u16,
     rows: u16,
 ) -> Result<(), String> {
-    let slot = state.terminal.lock().map_err(|_| "Terminal state locked.".to_string())?;
-    let session = slot
-        .as_ref()
-        .filter(|session| session.id == session_id)
+    let sessions = state.terminal.lock().map_err(|_| "Terminal state locked.".to_string())?;
+    let session = sessions
+        .get(&session_id)
         .ok_or_else(|| "Terminal session is not running. Reopen the terminal.".to_string())?;
     session
         .master
@@ -606,13 +613,18 @@ pub fn terminal_resize(
 
 #[tauri::command]
 pub fn terminal_close(state: State<'_, AppState>, session_id: String) {
-    if let Ok(mut slot) = state.terminal.lock() {
-        let matches = slot.as_ref().map(|session| session.id == session_id).unwrap_or(false);
-        if matches {
-            if let Some(mut session) = slot.take() {
-                stop_session(&mut session);
-            }
+    // Only the addressed session is stopped/removed; the other pane's
+    // terminal keeps running untouched. The lock is released before
+    // waiting for the child so the other half is never blocked.
+    let removed = {
+        if let Ok(mut sessions) = state.terminal.lock() {
+            sessions.remove(&session_id)
+        } else {
+            None
         }
+    };
+    if let Some(mut session) = removed {
+        stop_session(&mut session);
     }
 }
 

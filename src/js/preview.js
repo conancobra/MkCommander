@@ -3,22 +3,31 @@ import { convertFileSrc, invoke } from "./api.js";
 import { t } from "./i18n.js";
 import { escapeHtml, previewKindForName } from "./util.js";
 
+// Image viewer zoom limits (100 % = one image pixel per CSS pixel).
+const MIN_IMAGE_ZOOM = 0.1;
+const MAX_IMAGE_ZOOM = 8;
+const IMAGE_ZOOM_STEP = 1.25;
+
 export class PreviewController {
     constructor(pane) {
         this.pane = pane;
         this.content = pane.el.querySelector(".preview-content");
         this.nameElement = pane.el.querySelector(".preview-name");
         this.encodingElement = pane.el.querySelector(".preview-encoding");
+        this.zoomElement = pane.el.querySelector(".preview-zoom");
         this.current = null;
         this.media = null;
         this.pdfDocument = null;
         this.pdfPage = 1;
         this.pdfRenderPage = null;
         this.renderToken = 0;
+        // Active image zoom state (null unless an image is shown).
+        this.imageState = null;
         // Programmatisch fokussierbar (kein Tab-Stopp im normalen DOM-Tab-
         // verkehr): der Tab-Zyklus des Ansichtsmodus nimmt die Vorschau-
         // fläche als letzten Stopp auf, damit Pfeile dort scrollen können.
         this.content.tabIndex = -1;
+        this.wireImageZoom();
     }
 
     get isOpen() {
@@ -33,6 +42,7 @@ export class PreviewController {
         this.renderToken += 1;
         this.stopMedia();
         this.closePdf();
+        this.resetImageZoom();
         this.content.innerHTML = "";
         this.content.scrollTop = 0;
         this.nameElement.textContent = "";
@@ -120,6 +130,20 @@ export class PreviewController {
             action();
             return true;
         };
+        // Image zoom: + / = (also numpad +) zooms in, - / numpad -
+        // zooms out, 0 resets to fit-to-window. Other keys (Tab,
+        // arrows, Page/Home/End, Space) keep their viewer behaviour.
+        if (this.imageState) {
+            if (key === "+" || key === "=" || key === "Add") {
+                return consume(() => this.zoomImage(IMAGE_ZOOM_STEP));
+            }
+            if (key === "-" || key === "Subtract") {
+                return consume(() => this.zoomImage(1 / IMAGE_ZOOM_STEP));
+            }
+            if (key === "0") {
+                return consume(() => this.fitImage());
+            }
+        }
         if (isPdf) {
             if (key === "ArrowDown" || key === "PageDown" || key === "ArrowRight") {
                 return consume(() => { this.nextPdfPage(); });
@@ -211,14 +235,138 @@ export class PreviewController {
     }
 
     showImage(path, name) {
+        this.resetImageZoom();
         const image = document.createElement("img");
-        image.src = convertFileSrc(path);
         image.alt = name;
+        // State object keeps late load events from a previous image from
+        // touching the currently shown one.
+        const state = {
+            img: image,
+            zoom: 1,
+            naturalWidth: 0,
+            naturalHeight: 0,
+            pinch: null,
+        };
+        this.imageState = state;
+        this.content.innerHTML = "";
+        this.content.classList.add("image-preview");
+        this.content.appendChild(image);
+        image.addEventListener("load", () => {
+            if (this.imageState !== state) return;
+            state.naturalWidth = image.naturalWidth || 1;
+            state.naturalHeight = image.naturalHeight || 1;
+            this.fitImage();
+            image.style.visibility = "";
+        });
         image.addEventListener("error", () => {
+            if (this.imageState !== state) return;
             this.showUnsupported(path, name, t("preview.imageDecodeFailed"));
         });
-        this.content.innerHTML = "";
-        this.content.appendChild(image);
+        // Hidden until loaded and fitted: a huge image must not flash at
+        // natural size and jump the layout.
+        image.style.visibility = "hidden";
+        image.src = convertFileSrc(path);
+    }
+
+    // Registers the image zoom input paths once on the persistent content
+    // element; every handler is a no-op unless an image is shown.
+    wireImageZoom() {
+        this.content.addEventListener("wheel", (event) => {
+            if (!this.imageState) return;
+            // Wheel zooms the image instead of scrolling the viewer.
+            event.preventDefault();
+            const factor = event.deltaY < 0 ? IMAGE_ZOOM_STEP : 1 / IMAGE_ZOOM_STEP;
+            this.zoomImage(factor, event.clientX, event.clientY);
+        }, { passive: false });
+        // Double-click resets to fit (the 0 key does the same).
+        this.content.addEventListener("dblclick", () => {
+            if (this.imageState) this.fitImage();
+        });
+        // Pinch-to-zoom with two fingers; one finger keeps panning the
+        // zoomed image through the native scroll container.
+        this.content.addEventListener("touchstart", (event) => {
+            if (!this.imageState || event.touches.length !== 2) return;
+            event.preventDefault();
+            const [first, second] = event.touches;
+            this.imageState.pinch = {
+                distance: Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY) || 1,
+                zoom: this.imageState.zoom,
+            };
+        }, { passive: false });
+        this.content.addEventListener("touchmove", (event) => {
+            const pinch = this.imageState?.pinch;
+            if (!pinch || event.touches.length !== 2) return;
+            event.preventDefault();
+            const [first, second] = event.touches;
+            const distance = Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY) || 1;
+            this.applyImageZoom(
+                pinch.zoom * (distance / pinch.distance),
+                (first.clientX + second.clientX) / 2,
+                (first.clientY + second.clientY) / 2,
+            );
+        }, { passive: false });
+        const endPinch = () => {
+            if (this.imageState) this.imageState.pinch = null;
+        };
+        this.content.addEventListener("touchend", endPinch);
+        this.content.addEventListener("touchcancel", endPinch);
+    }
+
+    resetImageZoom() {
+        this.imageState = null;
+        this.content.classList.remove("image-preview");
+        if (this.zoomElement) {
+            this.zoomElement.textContent = "";
+            this.zoomElement.removeAttribute("title");
+        }
+    }
+
+    // Fits the whole image into the visible viewer area (never upscaling
+    // beyond 100 % on open) and shows the resulting zoom factor.
+    fitImage() {
+        const state = this.imageState;
+        if (!state || !state.naturalWidth) return;
+        const width = this.content.clientWidth || 1;
+        const height = this.content.clientHeight || 1;
+        const fit = Math.min(width / state.naturalWidth, height / state.naturalHeight, 1);
+        this.applyImageZoom(fit);
+    }
+
+    zoomImage(factor, anchorX, anchorY) {
+        if (!this.imageState) return;
+        this.applyImageZoom(this.imageState.zoom * factor, anchorX, anchorY);
+    }
+
+    // Sets the zoom factor (clamped to 10 % - 800 %) and keeps the content
+    // point under the anchor (mouse pointer, pinch midpoint or viewport
+    // centre) stable by adjusting the scroll offsets.
+    applyImageZoom(zoom, anchorX, anchorY) {
+        const state = this.imageState;
+        if (!state || !state.naturalWidth) return;
+        const next = Math.min(MAX_IMAGE_ZOOM, Math.max(MIN_IMAGE_ZOOM, zoom));
+        const rect = this.content.getBoundingClientRect();
+        const anchorLeft = (anchorX ?? rect.left + this.content.clientWidth / 2) - rect.left;
+        const anchorTop = (anchorY ?? rect.top + this.content.clientHeight / 2) - rect.top;
+        const contentX = (this.content.scrollLeft + anchorLeft) / state.zoom;
+        const contentY = (this.content.scrollTop + anchorTop) / state.zoom;
+        state.zoom = next;
+        state.img.style.width = `${Math.round(state.naturalWidth * next)}px`;
+        state.img.style.height = `${Math.round(state.naturalHeight * next)}px`;
+        this.content.scrollLeft = contentX * next - anchorLeft;
+        this.content.scrollTop = contentY * next - anchorTop;
+        this.updateZoomLabel();
+    }
+
+    updateZoomLabel() {
+        if (!this.zoomElement) return;
+        const state = this.imageState;
+        if (!state) {
+            this.zoomElement.textContent = "";
+            this.zoomElement.removeAttribute("title");
+            return;
+        }
+        this.zoomElement.textContent = t("preview.zoomLevel", { percent: Math.round(state.zoom * 100) });
+        this.zoomElement.title = t("preview.zoomHint");
     }
 
     showMedia(tag, path, name) {
@@ -243,6 +391,7 @@ export class PreviewController {
 
     showUnsupported(path, name, message) {
         this.stopMedia();
+        this.resetImageZoom();
         this.content.innerHTML = `
             <div class="preview-note">
                 <p>${escapeHtml(message)}</p>

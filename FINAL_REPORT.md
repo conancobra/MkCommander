@@ -1,21 +1,21 @@
-# MkCommander 3.7.12 – Final report
+# MkCommander 3.7.13 – Final report
 
 Status: complete. MkCommander is a native Rust + Tauri 2 rewrite of the JavaFX
 application CsCommander. The UI is plain HTML/CSS/ES modules in `src/`; all
 filesystem, archive, network, and persistence work runs in `src-tauri/src/`.
 
-Date: 13 December 2026
+Date: 16 December 2026
 
 ## Build outputs
 
 `npm run build` produces:
 
 - `src-tauri/target/release/mkcommander.exe` – standalone executable.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.12_x64-setup.exe` –
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.13_x64-setup.exe` –
   NSIS installer.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.12_x64_en-US.msi` –
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.13_x64_en-US.msi` –
   MSI installer.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.12.0_x64.msix` (+
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.13.0_x64.msix` (+
   `.msixupload`) via `scripts/build-msix.ps1` – Microsoft Store package
   (identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`).
@@ -26,9 +26,10 @@ automatically before `dev`/`build`) and is not tracked by Git.
 ## Verification
 
 - `cargo check --manifest-path src-tauri\Cargo.toml`: no errors.
-- `cargo test --manifest-path src-tauri\Cargo.toml`: 39 passed, 0 failed.
-- `npm run build` (13 December 2026): succeeded; EXE, NSIS installer
-  (2.60 MiB), and MSI installer (3.41 MiB) were produced.
+- `cargo test --manifest-path src-tauri\Cargo.toml`: 50 passed, 0 failed.
+- `npm run build` (16 December 2026): succeeded; EXE, NSIS installer
+  (2.84 MiB), and MSI installer (3.70 MiB) were produced; the MSIX package
+  (`.msix` + `.msixupload`) was created with `scripts/build-msix.ps1`.
 - Manual smoke test: start, panel switching, F3 preview on/off, F4 on a `.bat`,
   F5/F6, F7/F8, archive browse/extract, FTP/FTPS/SFTP connect/list/transfer,
   success sound, dialog dragging, and window geometry persistence.
@@ -38,8 +39,10 @@ automatically before `dev`/`build`) and is not tracked by Git.
 - Dual-pane local file management with F2–F8, Tab, Space marks, Ctrl+A/Ctrl+M,
   global sorting by name/extension/size/modified, drive selector with follow
   rule, hidden-file toggle, and parent-folder cursor restoration.
-- Preview (F3) for text with encoding detection, images, PDF (bundled PDF.js),
-  audio, and video. Automatic preview starts off; the first F3 enables it.
+- Preview (F3) for text with encoding detection, images (zoomable via
+  keyboard, mouse wheel and touch pinch, with pan and a 10 %-800 % limit),
+  PDF (bundled PDF.js), audio, and video. Automatic preview starts off; the
+  first F3 enables it.
 - Plain-text editor (F4) for local and remote files; shell files are never
   executed by F4.
 - Archive browsing and safe extraction for ZIP, TAR, TAR.GZ, TAR.BZ2, GZ, and
@@ -60,15 +63,23 @@ automatically before `dev`/`build`) and is not tracked by Git.
   keyboard scrolling/navigation.
 - mise GUI (Tools → Mise packages…): live package search, global install,
   update commands, automatic installation with setup fallback.
-- Integrated PowerShell terminal (Tools → Terminal) in the active pane, and
-  a three-part Git bar under each pane (command dropdown, URL field,
-  context-aware options dropdown).
+- Independent PowerShell terminal per pane half (Tools → Terminal; separate
+  PTY sessions, Tab switches halves), and a three-part Git bar under each
+  pane (command dropdown, URL field, context-aware options dropdown).
 - FTP connects into the currently active pane; the hidden-files toggle is
   synced across button and both panes and persisted across restarts.
-- See `CHANGELOG.md` for the version history (current: 3.7.12).
+- See `CHANGELOG.md` for the version history (current: 3.7.13).
 
 ## Recent fixes
 
+- **Per-pane terminals:** the backend keeps PTY sessions by id in a
+  `HashMap` (one per pane half), so opening, using or closing one terminal
+  never stops or blocks the other; Tab inside a terminal switches halves
+  instead of sending a tab to the shell.
+- **Icon click:** left-clicking a file/folder icon marks or unmarks it like
+  Space, without rebuilding the row, so double-click still opens it.
+- **Image zoom (F3):** `+`/`-` (incl. numpad), pointer-centered mouse wheel,
+  two-finger pinch, panning and `0`/double-click reset, 10 %-800 %.
 - **FTP over IPv6:** EPSV is used on IPv6 control connections and classic PASV
   on IPv4, fixing `425 You cannot use PASV on IPv6 connections`.
 - **Remote listings:** MLSD is parsed per RFC 3659 and LIST is used as a

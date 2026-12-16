@@ -20,8 +20,8 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
   button of delete/remove dialogs is highlighted in red. After a successful
   copy/move/transfer/delete the marks are cleared automatically; on cancel
   or error they stay.
-- Multi-select, independent marks (Space; marked names are shown in
-  red), select
+- Multi-select, independent marks (Space or a click on the entry's icon;
+  marked names are shown in red), select
   all (Ctrl+A), mark all visible (Ctrl+M).
 - Sort by **Name**, **Ext**, **Size**, or **Modified**. The column and
   direction are global and remembered across folders and restarts.
@@ -77,7 +77,11 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
 - Text preview with encoding detection (UTF-8, UTF-8 BOM, UTF-16, Windows-1252),
   2 MB limit, read-only; `.bat`/`.cmd` are treated as text.
 - Image preview (PNG, JPEG, GIF, BMP, WebP) using the Tauri asset protocol.
-  Small images keep their natural size, large images are fitted.
+  Small images keep their natural size, large images are fitted. Zoom in/out
+  with `+`/`-` (also numpad and `=`), the mouse wheel (centered on the
+  pointer) or a two-finger pinch; drag scrolls a zoomed image. `0` or a
+  double-click resets to fit. The current zoom factor (10 % - 800 %) is
+  shown in the preview head.
 - PDF preview with page navigation and zoom, rendered by the bundled PDF.js.
 - Audio and video playback in the panel with play/pause (Alt+W). Formats the
   WebView2 cannot decode fall back to the system player.
@@ -174,11 +178,15 @@ connections; use IPv4 in that case.
 
 ### Integrated terminal
 
-- **Tools → Terminal** toggles a terminal view in the currently active pane
-  (left or right, following the active panel focus). Toggling again (or
-  Escape) only hides the view — a running command and its session keep
-  going in the background and reappear live when toggled back on. The
-  terminal's own Close button terminates the session.
+- **Tools → Terminal** toggles the terminal view of the currently active
+  pane (left or right, following the active panel focus). Each pane owns
+  an independent terminal: opening the terminal in the other pane starts
+  a second one there without touching the first, and both can be visible
+  and running at the same time. Switching panes with Tab passes keyboard
+  focus to the target pane's open terminal. Toggling again (or Escape) only hides
+  that pane's view — a running command and its session keep going in the
+  background and reappear live when toggled back on. The terminal's own
+  Close button terminates that pane's session.
 - The terminal is a real interactive PowerShell session (PTY) in the
   active pane's current directory: type directly in the terminal view —
   echo, prompt, Ctrl+C, arrow-key editing/history, Tab completion and
@@ -264,17 +272,17 @@ Release builds produce:
 
 - `MkCommander.exe` – standalone executable (WebView2 runtime required, which
   is present on current Windows 10/11 systems).
-- `MkCommander_3.7.12_x64-setup.exe` – NSIS installer.
-- `MkCommander_3.7.12_x64_en-US.msi` – MSI installer.
-- `MkCommander_3.7.12.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
+- `MkCommander_3.7.13_x64-setup.exe` – NSIS installer.
+- `MkCommander_3.7.13_x64_en-US.msi` – MSI installer.
+- `MkCommander_3.7.13.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
   Store format; identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`), created from the release EXE
   via `scripts/build-msix.ps1` (not part of `npm run build`).
 
-Current version: **3.7.12** (SemVer in Cargo/npm/Tauri, shown in the window
-title bar as `MkCommander v3.7.12`).
+Current version: **3.7.13** (SemVer in Cargo/npm/Tauri, shown in the window
+title bar as `MkCommander v3.7.13`).
 Versioning rule: versions are only bumped on explicit instruction — then
-the patch version increments by 1 (3.7.12 → 3.7.13 → …); see `CHANGELOG.md`.
+the patch version increments by 1 (3.7.13 → 3.7.14 → …); see `CHANGELOG.md`.
 
 Build outputs live under `src-tauri/target/release/` and
 `src-tauri/target/release/bundle/`.

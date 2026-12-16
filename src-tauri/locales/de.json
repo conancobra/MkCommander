@@ -542,6 +542,8 @@
   "preview.pageOf": "Seite {page} / {total}",
   "preview.couldNotOpen": "Datei konnte nicht geöffnet werden: {error}",
   "preview.openWithDefault": "Mit Standardanwendung öffnen",
+  "preview.zoomLevel": "Zoom: {percent} %",
+  "preview.zoomHint": "Mausrad oder Pinch zum Zoomen, + / - zum Vergrößern/Verkleinern, 0 oder Doppelklick setzt auf Einpassen zurück.",
   "terminal.title": "Terminal",
   "terminal.closeTitle": "Terminal schließen (Escape)",
   "terminal.aria": "Terminal. Tippe Befehle direkt hier ein.",

@@ -542,6 +542,8 @@
   "preview.pageOf": "Page {page} / {total}",
   "preview.couldNotOpen": "Could not open file: {error}",
   "preview.openWithDefault": "Open with default application",
+  "preview.zoomLevel": "Zoom: {percent}%",
+  "preview.zoomHint": "Mouse wheel or pinch to zoom, + / - to zoom in/out, 0 or double-click resets to fit.",
   "terminal.title": "Terminal",
   "terminal.closeTitle": "Close terminal (Escape)",
   "terminal.aria": "Terminal. Type commands directly here.",

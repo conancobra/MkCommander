@@ -5,6 +5,7 @@ import { t, initI18n, applyI18n, setLanguage, getAvailableLanguages, getLanguage
 import { initMenuBar } from "./menubar.js";
 import { openMiseDialog } from "./mise.js";
 import { Pane } from "./panes.js";
+import { focusTerminalForPane } from "./terminal.js";
 import {
     basename,
     debounce,
@@ -63,7 +64,7 @@ class MkCommander {
 
     async start() {
         // Window title bar shows the program name plus the current version.
-        appWindow.setTitle("MkCommander v3.7.12").catch(() => {});
+        appWindow.setTitle("MkCommander v3.7.13").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";
@@ -177,7 +178,12 @@ class MkCommander {
     }
 
     switchPane() {
-        this.setActivePane(this.activePane === this.leftPane ? this.rightPane : this.leftPane);
+        const target = this.activePane === this.leftPane ? this.rightPane : this.leftPane;
+        this.setActivePane(target);
+        // Clean focus transfer between halves: when the target pane has
+        // an open terminal, keyboard input goes straight to that PTY;
+        // the pane we left keeps its terminal running untouched.
+        focusTerminalForPane(target);
     }
 
     showMiseDialog() {

@@ -2,13 +2,29 @@
 
 ## Versioning rule
 
-Plain SemVer `X.Y.Z` (currently 3.7.12): versions are only bumped and
+Plain SemVer `X.Y.Z` (currently 3.7.13): versions are only bumped and
 released on explicit instruction — then the **patch** component increments
 by 1 (3.7.0 → 3.7.1 → 3.7.2 …); stored and displayed forms are identical.
 (Earlier entries 3.00–3.07 used a two-digit display scheme.) On each bump update
 `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package.json`
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
+
+## 3.7.13
+
+- Independent terminals per pane half: left and right each own their PTY
+  session, xterm view and state (backend sessions stored by id in a
+  `HashMap`), so opening, using or closing one terminal never stops,
+  restarts or blocks the other. Tab inside a terminal switches the focused
+  half - to the other terminal or its file list - instead of sending a tab
+  to the shell, and the target pane's open terminal receives focus on every
+  pane switch.
+- Left-click on a file/folder icon marks or unmarks the entry exactly like
+  Space; the row is updated in place, so double-click still opens it.
+- F3 image viewer zoom: `+`/`=` and numpad `+` zoom in, `-`/numpad `-` zoom
+  out, the mouse wheel zooms around the pointer, two-finger pinch zooms and
+  one-finger drag pans on touch screens, `0` or double-click resets to fit.
+  The factor is limited to 10 % - 800 % and shown in the preview head.
 
 ## 3.7.12
 

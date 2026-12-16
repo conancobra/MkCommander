@@ -1049,6 +1049,17 @@ export class Pane {
             }
             this.selectedIndex = index;
             this.anchorIndex = index;
+        } else if (!entry.parent && event.target.closest(".type-icon")) {
+            // Icon click toggles the mark exactly like Space (cursor
+            // follows the click, then advances one row). The in-place
+            // updates keep the row DOM nodes alive so a second click on
+            // the same icon still reaches the native dblclick handler
+            // and opens the entry.
+            this.selectedIndex = index;
+            this.anchorIndex = index;
+            this.toggleMark(index, { inPlace: true });
+            this.selectIndex(Math.min(this.entries.length - 1, index + 1), { inPlace: true });
+            return;
         } else {
             // In-place aktualisieren statt neu zu rendern: Ein render() würde
             // die Zeilen-Knoten ersetzen und damit den nativen dblclick
@@ -1183,7 +1194,7 @@ export class Pane {
         return this.selectedEntries().map((entry) => entry.path);
     }
 
-    toggleMark(index) {
+    toggleMark(index, options = {}) {
         const entry = this.entries[index];
         if (!entry || entry.parent) return;
         const marks = this.markSet();
@@ -1193,7 +1204,13 @@ export class Pane {
         } else {
             marks.add(key);
         }
-        this.render();
+        // In-place mode (icon click) only updates classes on the existing
+        // row nodes instead of rebuilding them, so dblclick keeps working.
+        if (options.inPlace) {
+            this.updateRowClasses();
+        } else {
+            this.render();
+        }
         this.updateFooter();
         this.app.setStatus(t("panes.markedItem", { count: marks.size, name: entry.name }));
     }
