@@ -41,8 +41,11 @@ const SHORTCUT_ROWS = [
     ["Ctrl+A", "shortcut.selectAll"],
     ["Ctrl+M", "shortcut.markAllVisible"],
     ["Ctrl+R", "shortcut.refreshPane"],
+    ["Ctrl+V / Ctrl+Insert", "shortcut.paste"],
+    ["Ctrl+C", "shortcut.copyFiles"],
     ["Alt+F7", "shortcut.findFiles"],
     ["Ctrl+F", "shortcut.connectProfile"],
+    ["Ctrl+Shift+F", "shortcut.favorites"],
     ["Ctrl+D", "shortcut.disconnectRemote"],
     ["Alt+W", "shortcut.playPause"],
     ["Arrow keys", "shortcut.navigate"],
@@ -68,7 +71,7 @@ function showAbout() {
     openModal({
         title: t("help.aboutTitle"),
         width: "min(560px, 92vw)",
-        body: t("help.aboutBody", { version: "3.7.10" }),
+        body: t("help.aboutBody", { version: "3.7.11" }),
         buttons: [{ label: "Close", value: true, primary: true, cancel: true }],
     });
 }
@@ -133,6 +136,7 @@ export function initMenuBar(app) {
         "sync": () => app.showDirectorySync(),
         "mise": () => app.showMiseDialog(),
         "terminal": () => toggleTerminal(app),
+        "favorites": () => app.showFavoritesDialog(),
         "bg-transfer": () => app.reopenProgress(),
         "shortcuts": () => showShortcuts(),
         "about": () => showAbout(),
@@ -173,7 +177,49 @@ export function initMenuBar(app) {
         for (const menuEl of menus) applyTo(itemsOf(menuEl));
     }
 
+    // Direct-jump entries for saved favorites at the end of the File
+    // menu (only rendered while favorites exist). Runs inside
+    // syncMenuState between two mnemonic passes: the first pass assigns
+    // the static items' letters, the underline chosen here uses the next
+    // free letter of each name, the second pass adopts it.
+    const favoritesContainer = bar.querySelector("#favorites-menu-items");
+    const fileMenuEl = bar.querySelector('[data-menu="file"]');
+
+    function syncFavoritesMenu() {
+        if (!favoritesContainer) return;
+        const favorites = app.settings?.favorites || [];
+        if (!favorites.length) {
+            favoritesContainer.innerHTML = "";
+            favoritesContainer.hidden = true;
+            return;
+        }
+        const used = new Set(
+            Array.from(fileMenuEl?.querySelectorAll(".menu-item") || [])
+                .filter((item) => !item.closest("#favorites-menu-items"))
+                .map((item) => item.dataset.mnemonic || "")
+                .filter(Boolean),
+        );
+        const rows = favorites.map((favorite) => {
+            const name = String(favorite.name || favorite.path || "");
+            const characters = [...name];
+            const index = characters.findIndex((character) => {
+                const letter = character.toLowerCase();
+                return /^[a-zäöüß]$/.test(letter) && !used.has(letter);
+            });
+            let labelHtml = escapeHtml(name);
+            if (index >= 0) {
+                used.add(characters[index].toLowerCase());
+                labelHtml = `${escapeHtml(characters.slice(0, index).join(""))}<u>${escapeHtml(characters[index])}</u>${escapeHtml(characters.slice(index + 1).join(""))}`;
+            }
+            return `<button type="button" class="menu-item" data-favorite-path="${escapeHtml(favorite.path)}" data-favorite-name="${escapeHtml(favorite.name)}" title="${escapeHtml(favorite.path)}"><span class="menu-label">${labelHtml}</span></button>`;
+        });
+        favoritesContainer.innerHTML = `<div class="menu-separator"></div>${rows.join("")}`;
+        favoritesContainer.hidden = false;
+    }
+
     function syncMenuState() {
+        syncMnemonics();
+        syncFavoritesMenu();
         syncMnemonics();
         const disconnect = bar.querySelector('[data-action="disconnect"]');
         disconnect?.classList.toggle("hidden", !app.remotePane());
@@ -219,6 +265,13 @@ export function initMenuBar(app) {
     }
 
     function activateItem(item) {
+        // Direct favorite entries (File menu) jump to the stored path.
+        if (item.dataset.favoritePath) {
+            const favorite = { path: item.dataset.favoritePath, name: item.dataset.favoriteName || "" };
+            closeMenu(false);
+            app.openFavorite?.(favorite);
+            return;
+        }
         // The Language entry toggles its submenu instead of closing.
         if (item.dataset.action === "language") {
             toggleLanguageSubmenu();

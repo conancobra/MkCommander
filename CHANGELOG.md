@@ -2,13 +2,46 @@
 
 ## Versioning rule
 
-Plain SemVer `X.Y.Z` (currently 3.7.10): versions are only bumped and
+Plain SemVer `X.Y.Z` (currently 3.7.11): versions are only bumped and
 released on explicit instruction — then the **patch** component increments
 by 1 (3.7.0 → 3.7.1 → 3.7.2 …); stored and displayed forms are identical.
 (Earlier entries 3.00–3.07 used a two-digit display scheme.) On each bump update
 `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package.json`
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
+
+## 3.7.11
+
+- Entry context menu rebuilt in fixed groups (open/edit/print/favorites/
+  lister, open-with/copy-path/show-in-explorer, clipboard cut/copy/pack/
+  extract, shortcut/delete/rename/copy/move, pane actions), with
+  Properties always as the very last entry. Entries that cannot work for
+  the entry or pane mode are hidden. Every entry carries a unique
+  localized mnemonic (enforced for all context-menu labels by
+  check-locales); the menu opens by right-click or Menu key/Shift+F10
+  with immediate keyboard focus.
+- Shell actions: printing via the Windows print verb after an in-app
+  preview/confirmation dialog (text files fall back to the editor when no
+  print verb is registered, PDFs get a default-app offer, images open in
+  the default app instead of triggering the Photos internal-error popup);
+  Cut/Copy put a real CF_HDROP file list on the Windows clipboard,
+  Copy path copies the full path(s) as text, Create shortcut writes a
+  `.lnk` next to the target, and local Properties opens the Windows
+  properties dialog (remote/archive keep the built-in dialog).
+- Favorites: context-menu entry plus Tools → Favorites dialog and
+  Ctrl+Shift+F; while favorites exist they also appear as direct-jump
+  entries at the end of the File menu. Adding shows a status confirmation
+  including the total number saved.
+- Pasting (Ctrl+V, Ctrl+Insert, free-field menu): reads the clipboard
+  file list and copies it into the active local folder - or moves it,
+  deleting the sources, when cut. Name collisions never prompt: the
+  destination gets the next free numbered name (`Murat - 1`,
+  `Datei - 2.txt`), also when pasting back into the same folder.
+- Free-field context menu: right-clicking an empty list area (or the
+  Menu key in an empty folder) opens the folder menu - Paste (enabled
+  when the clipboard holds files), New folder, pane actions, and the
+  current folder's Properties last, with its own mnemonics.
+- Ctrl+C now copies the selected entries to the file clipboard.
 
 ## 3.7.10
 

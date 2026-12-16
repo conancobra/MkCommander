@@ -93,6 +93,15 @@ pub struct LastConnection {
     pub pane: String,
 }
 
+/// A user-added favorite (local file or folder path) shown by the
+/// Favorites dialog (Tools menu / context menu "Add to favorites").
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct FavoriteEntry {
+    pub name: String,
+    pub path: String,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct Settings {
@@ -103,6 +112,9 @@ pub struct Settings {
     /// Selected UI language (locale file stem, e.g. "en"/"de"); empty
     /// means the default "en". Missing in older settings files.
     pub language: String,
+    /// Context-menu favorites (local paths). Missing in older settings
+    /// files defaults to an empty list.
+    pub favorites: Vec<FavoriteEntry>,
 }
 
 pub fn settings_path() -> PathBuf {
@@ -341,6 +353,39 @@ pub fn profile_delete(state: State<'_, AppState>, name: String) -> Result<(), St
     save(&snapshot).map_err(|error| error.to_string())
 }
 
+/// Adds a favorite (deduplicated by path, case-insensitive) and returns
+/// the updated list.
+#[tauri::command]
+pub fn favorite_add(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+) -> Result<Vec<FavoriteEntry>, String> {
+    let mut guard = state.settings.lock().unwrap();
+    if !guard.favorites.iter().any(|favorite| favorite.path.eq_ignore_ascii_case(&path)) {
+        guard.favorites.push(FavoriteEntry { name, path });
+    }
+    let result = guard.favorites.clone();
+    let snapshot = guard.clone();
+    drop(guard);
+    save(&snapshot).map_err(|error| error.to_string())?;
+    Ok(result)
+}
+
+/// Removes a favorite by path and returns the updated list.
+#[tauri::command]
+pub fn favorite_remove(state: State<'_, AppState>, path: String) -> Result<Vec<FavoriteEntry>, String> {
+    let mut guard = state.settings.lock().unwrap();
+    guard
+        .favorites
+        .retain(|favorite| !favorite.path.eq_ignore_ascii_case(&path));
+    let result = guard.favorites.clone();
+    let snapshot = guard.clone();
+    drop(guard);
+    save(&snapshot).map_err(|error| error.to_string())?;
+    Ok(result)
+}
+
 #[tauri::command]
 pub fn last_connection_get(state: State<'_, AppState>) -> Option<LastConnection> {
     state.settings.lock().unwrap().last_connection.clone()
@@ -421,5 +466,20 @@ mod tests {
         let decoded: Settings =
             serde_json::from_value(serde_json::to_value(&settings).unwrap()).unwrap();
         assert!(!decoded.directories.show_hidden);
+    }
+
+    #[test]
+    fn favorites_default_to_empty_and_round_trip() {
+        let legacy: Settings = serde_json::from_str("{}").unwrap();
+        assert!(legacy.favorites.is_empty());
+        let mut settings = Settings::default();
+        settings.favorites.push(FavoriteEntry {
+            name: "Docs".into(),
+            path: "C:\\Docs".into(),
+        });
+        let decoded: Settings =
+            serde_json::from_value(serde_json::to_value(&settings).unwrap()).unwrap();
+        assert_eq!(decoded.favorites.len(), 1);
+        assert_eq!(decoded.favorites[0].path, "C:\\Docs");
     }
 }

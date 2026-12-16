@@ -816,6 +816,67 @@ select:focus {
     pointer-events: none;
 }
 
+/* ---------- Favorites dialog ---------- */
+.favorites-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.favorite-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    background: #2b3138;
+    border: 1px solid #111;
+    border-radius: 3px;
+}
+
+.favorite-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.favorite-name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.favorite-path {
+    color: var(--text-dim);
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.favorites-empty {
+    margin: 4px 0 0;
+}
+
+/* ---------- Print preview dialog ---------- */
+.print-preview-text {
+    max-height: 320px;
+    overflow: auto;
+    margin: 0;
+    padding: 8px;
+    background: #1b1f24;
+    border: 1px solid #111;
+    border-radius: 3px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #d6dbe1;
+}
+
 /* ---------- Dialogs ---------- */
 dialog {
     background: var(--panel);

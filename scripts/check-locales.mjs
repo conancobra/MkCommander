@@ -25,21 +25,38 @@ const load = async (dir, file) => JSON.parse(await readFile(join(dir, file), "ut
 // and intentionally carry no mnemonic.
 const CONTEXT_LABEL_KEYS = [
   "context.open",
-  "context.openWith",
-  "context.showInExplorer",
-  "context.viewOpposite",
   "context.edit",
+  "context.print",
+  "context.addFavorite",
+  "context.viewOpposite",
+  "context.openWith",
+  "context.copyPath",
+  "context.showInExplorer",
+  "context.cut",
+  "context.clipboardCopy",
+  "context.packZip",
+  "context.extract",
+  "context.createShortcut",
+  "context.delete",
   "context.rename",
   "context.copy",
   "context.move",
-  "context.delete",
-  "context.packZip",
-  "context.extract",
   "context.properties",
   "context.toggleHiddenFiles",
   "context.refresh",
   "context.disconnect",
   "context.leaveArchive",
+];
+
+// Labels of the free-field (folder) context menu - a separate menu
+// instance, so its mnemonics only need to be unique within this set.
+const FOLDER_CONTEXT_LABEL_KEYS = [
+  "context.paste",
+  "context.newFolder",
+  "context.toggleHiddenFiles",
+  "context.refresh",
+  "context.leaveArchive",
+  "context.properties",
 ];
 
 const files = (await readdir(srcDir)).filter((name) => name.endsWith(".json")).sort();
@@ -59,8 +76,9 @@ for (const file of files) {
       errors.push(`${file}: key "${key}" is empty or not a string`);
     }
   }
+  for (const labelKeys of [CONTEXT_LABEL_KEYS, FOLDER_CONTEXT_LABEL_KEYS]) {
   const mnemonicOwners = new Map();
-  for (const key of CONTEXT_LABEL_KEYS) {
+  for (const key of labelKeys) {
     const value = data[key];
     if (typeof value !== "string") continue; // missing keys are reported above
     const marks = [...value.matchAll(/<u>(.*?)<\/u>/g)];
@@ -79,6 +97,7 @@ for (const file of files) {
     } else {
       mnemonicOwners.set(letter, key);
     }
+  }
   }
 }
 

@@ -1,17 +1,17 @@
 # MkCommander – Technical documentation
 
-This document describes the implementation of MkCommander 3.7.10, the Rust +
+This document describes the implementation of MkCommander 3.7.11, the Rust +
 Tauri 2 rewrite of the JavaFX application CsCommander. It covers architecture,
 module responsibilities, data flow, security decisions, build and packaging,
 and known limitations.
 
 Last updated: 13 December 2026.
 
-Versioning: plain SemVer `X.Y.Z` (currently **3.7.10**); versions are only
+Versioning: plain SemVer `X.Y.Z` (currently **3.7.11**); versions are only
 bumped on explicit instruction — then the patch component increments
-by 1 (3.7.10 → 3.7.11 …), and the
+by 1 (3.7.11 → 3.7.12 …), and the
 displayed form equals the stored form. The window title
-bar shows program name plus stored form (`MkCommander v3.7.10`, from
+bar shows program name plus stored form (`MkCommander v3.7.11`, from
 `tauri.conf.json` and reinforced via `setTitle` in `main.js`).
 `node scripts/check-version.mjs` verifies that all version locations
 (Cargo, Tauri config/title, npm + lockfiles, About text, installer names
@@ -338,6 +338,41 @@ Thin wrapper over `window.__TAURI__.core.invoke`.
   progress overlay, remote transfer directions, archive pack/extract.
 - F3 preview toggle semantics and automatic-preview state (off at startup,
   the first F3 enables it).
+- File/folder context menu (`showContextMenu`, right-click or Menu key /
+  Shift+F10, immediate keyboard focus) in fixed groups separated by lines:
+  open/edit/print/favorite/view, open-with/copy-path/show-in-explorer,
+  clipboard cut/copy (CF_HDROP via `clipboard_set_files`)/pack/extract,
+  shortcut/delete/rename/copy/move, then pane actions; Properties (Windows
+  shell dialog for local entries, built-in dialog for remote/archive) is
+  always the final entry. Ctrl+V pastes the clipboard file list
+  (`clipboard_get_files`: CF_HDROP + Preferred DropEffect) into the active
+  local pane, moving instead of copying when the content was cut.
+  Pasting never prompts on name conflicts: the backend renumbers
+  colliding destinations (`Murat - 1`, `Datei - 2.txt`, next free number
+  wins, batch-aware) when `renameConflicts` is set and reports the count
+  in `TransferResult.renamed`; F5/F6 copy/move keep the overwrite prompt.
+  Only pasting a folder into itself/a descendant is skipped.
+  Printing first shows an in-app preview/confirmation dialog
+  (`showPrintPreview`); only after confirming is the shell print verb
+  invoked, falling back to opening text files in the editor when no verb
+  is registered (localized dialog instead of raw errors); PDFs get the
+  same default-app offer, and images skip the shell print verb entirely
+  (it triggers an internal-error popup in the Windows Photos print flow)
+  and open in the default app instead. Ctrl+C copies the selection to
+  the file clipboard (`copySelectionToClipboard`); Ctrl+V/Ctrl+Insert
+  paste it back. Saved favorites
+  also appear as direct-jump entries at the end of the File menu
+  (rebuilt by `syncFavoritesMenu` in menubar.js on every menu open;
+  entries carry their own mnemonic letters).
+  A free-field right-click (or Menu key in a folder without entries) opens
+  the folder menu (`showFolderContextMenu`): Paste/New folder, pane
+  actions, and the current folder's Properties last.
+  Entries that cannot work for the entry/mode (Print/Edit/Lister for
+  folders, local-only actions outside local panes, Delete/Rename in
+  archives) are hidden. Every entry carries a unique localized mnemonic
+  letter (enforced for all `context.*` label keys by check-locales).
+  Favorites persist in `settings.favorites` (`favorite_add`/`favorite_remove`)
+  and are managed/opened from Tools → Favorites.
 - F4 local/remote editing and the remote change watcher.
 - Connection dialog with profiles and last-connection reconnect. Both the
   dialog connect and `reconnectLast()` target the currently active pane
@@ -510,9 +545,9 @@ clone only needs `npm install`.
 
 - `src-tauri/target/release/mkcommander.exe` and the Tauri launcher
   `MkCommander.exe` app.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.10_x64-setup.exe`.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.10_x64_en-US.msi`.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.10.0_x64.msix` (and
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.11_x64-setup.exe`.
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.11_x64_en-US.msi`.
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.11.0_x64.msix` (and
   `.msixupload`) via `scripts/build-msix.ps1` — MSIX for the Microsoft
   Store with the Partner Center identity (`ConanCobra.MkCommander`,
   publisher `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`, package family

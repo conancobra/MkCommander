@@ -238,17 +238,27 @@ export class Pane {
         // (mousedown). Der native contextmenu-Event wird global im
         // Capture-Modus unterdrückt, deshalb darf hier kein contextmenu-
         // Listener mehr verwendet werden.
-        this.rows.addEventListener("mousedown", (event) => {
+        // Right-click handling lives on the whole scroll container (not
+        // only on the rows element): the rows/spacer do not cover the
+        // empty viewport area below the last entry, so a rows-only
+        // handler would miss free-field clicks entirely. Hit-test the
+        // row here: no row -> folder context menu for the current path
+        // (never fall back to the previously selected entry).
+        this.body.addEventListener("mousedown", (event) => {
             if (event.button !== 2) return;
+            event.preventDefault();
+            event.stopPropagation();
             const rowElement = event.target.closest(".file-row");
-            if (rowElement) {
-                const index = Number(rowElement.dataset.index);
-                if (!this.selection.has(this.keyOf(this.entries[index]))) {
-                    this.selectIndex(index);
-                } else {
-                    this.selectedIndex = index;
-                    this.render();
-                }
+            if (!rowElement) {
+                this.app.showFolderContextMenu(this, event.clientX, event.clientY);
+                return;
+            }
+            const index = Number(rowElement.dataset.index);
+            if (!this.selection.has(this.keyOf(this.entries[index]))) {
+                this.selectIndex(index);
+            } else {
+                this.selectedIndex = index;
+                this.render();
             }
             this.app.showContextMenu(this, event.clientX, event.clientY);
         });

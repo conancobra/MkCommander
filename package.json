@@ -1,6 +1,6 @@
 {
   "name": "mkcommander",
-  "version": "3.7.10",
+  "version": "3.7.11",
   "private": true,
   "description": "MkCommander - native dual-pane file manager",
   "scripts": {

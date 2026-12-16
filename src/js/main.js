@@ -63,7 +63,7 @@ class MkCommander {
 
     async start() {
         // Window title bar shows the program name plus the current version.
-        appWindow.setTitle("MkCommander v3.7.10").catch(() => {});
+        appWindow.setTitle("MkCommander v3.7.11").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";
@@ -352,6 +352,11 @@ class MkCommander {
                     event.stopPropagation();
                     return;
                 }
+                if (ctrl && event.key.toLowerCase() === "c") {
+                    // Let native copy of selected preview text happen
+                    // instead of copying the source pane's files.
+                    return;
+                }
                 if (viewPane.preview.handlePreviewKey(event)) return;
             }
 
@@ -398,7 +403,9 @@ class MkCommander {
                 return;
             }
 
-            if (ctrl && event.key.toLowerCase() === "f") {
+            if (ctrl && event.shiftKey && event.key.toLowerCase() === "f") {
+                this.showFavoritesDialog();
+            } else if (ctrl && event.key.toLowerCase() === "f") {
                 this.showProfilePicker();
             } else if (ctrl && event.key.toLowerCase() === "d") {
                 const remote = this.remotePane();
@@ -424,6 +431,12 @@ class MkCommander {
                 pane.markAllVisible();
             } else if (ctrl && event.key.toLowerCase() === "r") {
                 pane.refresh();
+            } else if (ctrl && event.key.toLowerCase() === "v") {
+                this.pasteFromClipboard();
+            } else if (ctrl && event.key === "Insert") {
+                this.pasteFromClipboard();
+            } else if (ctrl && event.key.toLowerCase() === "c") {
+                this.copySelectionToClipboard();
             } else if (event.key === "F2") {
                 this.renameSelected();
             } else if (event.key === "F3") {
@@ -469,9 +482,17 @@ class MkCommander {
                 // öffnen. showContextMenu() fokussiert den ersten Eintrag.
                 event.preventDefault();
                 event.stopPropagation();
-                const row = pane.rows.querySelector(`.file-row[data-index="${pane.selectedIndex}"]`);
-                const rect = row?.getBoundingClientRect();
-                this.showContextMenu(pane, rect ? rect.left + 80 : 200, rect ? rect.top + 20 : 200);
+                const currentEntry = pane.selectedEntry();
+                const onlyParent = !currentEntry
+                    || (currentEntry.parent && !pane.entries.some((item) => !item.parent));
+                if (onlyParent) {
+                    const paneRect = pane.el.getBoundingClientRect();
+                    this.showFolderContextMenu(pane, paneRect.left + 80, paneRect.top + 60);
+                } else {
+                    const row = pane.rows.querySelector(`.file-row[data-index="${pane.selectedIndex}"]`);
+                    const rect = row?.getBoundingClientRect();
+                    this.showContextMenu(pane, rect ? rect.left + 80 : 200, rect ? rect.top + 20 : 200);
+                }
                 handled = false;
             } else if (event.altKey && event.key.toLowerCase() === "f7") {
                 this.showFindDialog();
@@ -2636,38 +2657,463 @@ class MkCommander {
         this.setStatus(t("status.hiddenState", { state: this.showHiddenFiles ? t("common.shown") : t("common.hidden") }));
     }
 
+    async copyEntryPathsToClipboard(pane) {
+        const entries = pane.selectedEntries().filter((item) => !item.parent);
+        const list = entries.length ? entries : (pane.selectedEntry() ? [pane.selectedEntry()] : []);
+        if (!list.length) {
+            this.setStatus(t("context.copyPathFailed"));
+            return;
+        }
+        const text = list.map((item) => item.path).join("\r\n");
+        let copied = true;
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch {
+            const area = document.createElement("textarea");
+            area.value = text;
+            area.style.position = "fixed";
+            area.style.opacity = "0";
+            document.body.appendChild(area);
+            area.select();
+            try {
+                copied = document.execCommand("copy");
+            } catch {
+                copied = false;
+            }
+            area.remove();
+        }
+        if (!copied) {
+            this.setStatus(t("context.copyPathFailed"));
+            return;
+        }
+        this.setStatus(list.length === 1 ? t("context.pathCopied") : t("context.pathsCopied", { count: list.length }));
+    }
+
+    // Ctrl+C: puts the selected local entries on the Windows file
+    // clipboard (CF_HDROP copy, pasteable here with Ctrl+V and in
+    // Explorer); remote/archive entries fall back to copying their
+    // paths as text.
+    async copySelectionToClipboard() {
+        const pane = this.activePane;
+        if (!pane) return;
+        if (pane.mode === "local") {
+            const entries = pane.selectedEntries().filter((item) => !item.parent);
+            if (!entries.length) {
+                this.setStatus(t("copy.selectItemsFirst"));
+                return;
+            }
+            await this.setSelectionClipboard(pane, false);
+            return;
+        }
+        await this.copyEntryPathsToClipboard(pane);
+    }
+
+    async setSelectionClipboard(pane, cut) {
+        const entries = pane.selectedEntries().filter((item) => !item.parent);
+        if (!entries.length) return;
+        try {
+            await invoke("clipboard_set_files", { paths: entries.map((item) => item.path), cut });
+            this.setStatus(cut
+                ? t("context.filesCutToClipboard", { count: entries.length })
+                : t("context.filesCopiedToClipboard", { count: entries.length }));
+        } catch (error) {
+            this.reportError(t("context.clipboardFailed"), error);
+        }
+    }
+
+    async addSelectionToFavorites(pane) {
+        const entries = pane.selectedEntries().filter((item) => !item.parent);
+        if (!entries.length) return;
+        try {
+            let favorites = this.settings.favorites || [];
+            for (const entry of entries) {
+                favorites = await invoke("favorite_add", { path: entry.path, name: entry.name });
+            }
+            this.settings.favorites = favorites;
+            this.setStatus(entries.length === 1
+                ? t("context.favoriteAddedTotal", { name: entries[0].name, total: favorites.length })
+                : t("context.favoritesAddedCount", { count: entries.length }));
+        } catch (error) {
+            this.reportError(t("context.favoriteFailed"), error);
+        }
+    }
+
+    // In-app print confirmation: shows the text content (or an external-
+    // print note for other types) first - nothing is sent to a printer
+    // and no editor is opened until the user confirms with Print.
+    async showPrintPreview(entry) {
+        let body;
+        if (previewKindForName(entry.name) === "text") {
+            try {
+                const preview = await invoke("read_text_preview", { path: entry.path });
+                body = `<p class="dialog-message">${escapeHtml(entry.name)} — ${escapeHtml(preview.encoding)}${preview.truncated ? escapeHtml(t("preview.truncatedSuffix")) : ""}</p><pre class="print-preview-text">${escapeHtml(preview.content)}</pre>`;
+            } catch {
+                body = `<p class="dialog-message">${escapeHtml(entry.name)}</p><p class="dialog-message">${escapeHtml(t("context.printPreviewExternal"))}</p>`;
+            }
+        } else {
+            body = `<p class="dialog-message">${escapeHtml(entry.name)}</p><p class="dialog-message">${escapeHtml(t("context.printPreviewExternal"))}</p>`;
+        }
+        const value = await openModal({
+            title: t("context.printButton"),
+            width: "min(680px, 94vw)",
+            body,
+            buttons: [
+                { label: t("common.cancel"), value: false, cancel: true },
+                { label: t("context.printButton"), value: "print", primary: true },
+            ],
+        });
+        return value === "print";
+    }
+
+    // Prints only after the preview confirmation above. Text files keep
+    // the shell print verb with the editor fallback when no verb is
+    // registered. Images skip the shell print verb entirely (it makes
+    // the Windows Photos print flow fail with an internal-error popup)
+    // and open in the default app for printing there. PDFs try the verb
+    // first and, when none is registered, offer the default PDF app
+    // instead of ending at an error message.
+    async printEntry(entry) {
+        if (!(await this.showPrintPreview(entry))) return;
+        const kind = previewKindForName(entry.name);
+        if (kind === "image") {
+            try {
+                await invoke("open_default", { path: entry.path });
+                this.setStatus(t("context.imageOpenedForPrint"));
+            } catch {
+                await showError(t("context.printFailed"), t("context.openDefaultFailed"));
+            }
+            return;
+        }
+        try {
+            await invoke("print_file", { path: entry.path });
+            this.setStatus(t("context.printSent"));
+        } catch {
+            if (kind === "text") {
+                const confirmed = await showConfirm(
+                    t("context.printFailed"),
+                    t("context.noPrintVerbMessage"),
+                    { okLabel: t("context.printViaEditor") },
+                );
+                if (!confirmed) return;
+                try {
+                    await invoke("open_in_editor", { path: entry.path });
+                    this.setStatus(t("context.openedForPrint"));
+                } catch (error) {
+                    this.reportError(t("context.printFailed"), error);
+                }
+                return;
+            }
+            if (kind === "pdf") {
+                const confirmed = await showConfirm(
+                    t("context.printFailed"),
+                    t("context.pdfPrintFallbackMessage"),
+                    { okLabel: t("context.openDefaultApp") },
+                );
+                if (!confirmed) return;
+                try {
+                    await invoke("open_default", { path: entry.path });
+                    this.setStatus(t("context.openedDefaultApp"));
+                } catch {
+                    await showError(t("context.printFailed"), t("context.noPrintVerbMessage"));
+                }
+                return;
+            }
+            await showError(t("context.printFailed"), t("context.noPrintVerbMessage"));
+        }
+    }
+
+    async createEntryShortcut(pane, entry) {
+        if (!entry || entry.parent) return;
+        try {
+            const created = await invoke("create_shortcut", { path: entry.path });
+            this.setStatus(t("context.shortcutCreated", { name: created.split(/[\\/]/).pop() || created }));
+            await pane.refresh({ focusPath: created });
+        } catch (error) {
+            this.reportError(t("context.shortcutFailed"), error);
+        }
+    }
+
+    // Paste (Ctrl+V / Ctrl+Insert / free-field menu): reads the Windows
+    // clipboard file list (CF_HDROP + Preferred DropEffect) and copies it
+    // into the active local pane - or moves it (deleting the sources)
+    // when the clipboard content was cut. Name collisions never prompt:
+    // they get the next free numbered name (Murat - 1, Datei - 2.txt).
+    // Only pasting a folder into itself/a descendant is skipped.
+    async pasteFromClipboard() {
+        const pane = this.activePane;
+        if (!pane || pane.mode !== "local") {
+            this.setStatus(t("context.nothingToPaste"));
+            return;
+        }
+        let clipboard;
+        try {
+            clipboard = await invoke("clipboard_get_files");
+        } catch {
+            this.setStatus(t("context.nothingToPaste"));
+            return;
+        }
+        const all = clipboard?.paths || [];
+        if (!all.length) {
+            this.setStatus(t("context.nothingToPaste"));
+            return;
+        }
+        const normalize = (value) => String(value).replaceAll("/", "\\").replace(/\\+$/, "").toLowerCase();
+        const destination = normalize(pane.localPath);
+        const sources = all.filter((source) => {
+            const normalized = normalize(source);
+            return destination !== normalized && !destination.startsWith(`${normalized}\\`);
+        });
+        if (!sources.length) {
+            this.setStatus(t("context.pasteSelfSkipped"));
+            return;
+        }
+        try {
+            this.showProgress(t("context.pastingTitle"), t("context.pastingMessage"));
+            const result = await invoke(clipboard.cut ? "move_entries" : "copy_entries", {
+                sources,
+                targetDir: pane.localPath,
+                overwrite: false,
+                overwritePaths: [],
+                skipPaths: [],
+                renameConflicts: true,
+            });
+            this.closeProgress();
+            if (result.errors?.length) {
+                await showError(t("context.pasteFailed"), result.errors.join("\n"));
+            }
+            this.setStatus(result.renamed > 0
+                ? t("context.pastedAutoRenamedCount", { count: result.completed })
+                : (clipboard.cut
+                    ? t("context.pastedMovedCount", { count: result.completed })
+                    : t("context.pastedCopiedCount", { count: result.completed })));
+            this.playSuccessSound();
+            await pane.refresh();
+            if (clipboard.cut) {
+                const other = this.otherPane(pane);
+                if (other.mode === "local") await other.refresh();
+            }
+        } catch (error) {
+            this.closeProgress();
+            this.reportError(t("context.pasteFailed"), error);
+        }
+    }
+
+    async showFavoritesDialog() {
+        const pane = this.activePane;
+        let favorites = [...(this.settings?.favorites || [])];
+        let pendingOpen = null;
+        await openModal({
+            title: t("favorites.title"),
+            width: "560px",
+            body: `<div class="favorites-list"></div><p class="dialog-message favorites-empty hidden">${escapeHtml(t("favorites.empty"))}</p>`,
+            buttons: [{ label: t("common.close"), value: "close", primary: true }],
+            onMount: (dialog, close) => {
+                const listEl = dialog.querySelector(".favorites-list");
+                const emptyEl = dialog.querySelector(".favorites-empty");
+                const render = () => {
+                    emptyEl.classList.toggle("hidden", favorites.length > 0);
+                    listEl.innerHTML = favorites.map((favorite, index) => `
+                        <div class="favorite-row" data-index="${index}">
+                            <span class="favorite-info"><span class="favorite-name">${escapeHtml(favorite.name)}</span><span class="favorite-path">${escapeHtml(favorite.path)}</span></span>
+                            <button type="button" class="secondary favorite-open">${escapeHtml(t("common.open"))}</button>
+                            <button type="button" class="danger favorite-remove">${escapeHtml(t("favorites.remove"))}</button>
+                        </div>`).join("");
+                    listEl.querySelectorAll(".favorite-row").forEach((row) => {
+                        const favorite = favorites[Number(row.dataset.index)];
+                        row.querySelector(".favorite-open")?.addEventListener("click", () => {
+                            pendingOpen = favorite;
+                            close(true);
+                        });
+                        row.querySelector(".favorite-remove")?.addEventListener("click", async () => {
+                            try {
+                                favorites = await invoke("favorite_remove", { path: favorite.path });
+                                if (this.settings) this.settings.favorites = favorites;
+                                render();
+                            } catch (error) {
+                                this.setStatus(String(error?.message || error), true);
+                            }
+                        });
+                    });
+                };
+                render();
+            },
+        });
+        if (pendingOpen) await this.openFavorite(pendingOpen);
+    }
+
+    // Jumps to a favorite in the active pane (folder itself, or the
+    // parent folder with the file focused). Used by the Favorites dialog
+    // and by the direct entries in the File menu.
+    async openFavorite(favorite) {
+        const pane = this.activePane;
+        if (!favorite || !pane) return;
+        try {
+            const isDirectory = await invoke("is_directory", { path: favorite.path });
+            if (isDirectory) {
+                await pane.navigate(favorite.path);
+            } else {
+                const parent = await invoke("parent_path", { path: favorite.path });
+                if (parent) await pane.navigate(parent, { focusName: favorite.name });
+            }
+            this.setActivePane(pane);
+        } catch (error) {
+            this.reportError(t("favorites.openFailed"), error);
+        }
+    }
+
     showContextMenu(pane, x, y) {
         const menu = document.getElementById("context-menu");
         const entry = pane.selectedEntry();
-        const isFile = entry && !entry.directory && !entry.parent;
+        const isParent = Boolean(entry?.parent);
+        const isFile = Boolean(entry && !entry.directory && !entry.parent);
+        const hasEntry = Boolean(entry && !isParent);
+        const local = pane.mode === "local";
+        const archive = pane.mode === "archive";
         const items = [];
-        const add = (label, action, enabled = true) => items.push({ label, action, enabled });
-        add(t("context.open"), () => (entry ? this.openEntry(pane, entry) : pane.enter()), Boolean(entry));
-        if (pane.mode === "local" && isFile) {
-            add(t("context.openWith"), () => invoke("open_with", { path: entry.path }).catch((error) => this.reportError(t("context.openWithFailed"), error)));
-            add(t("context.showInExplorer"), () => invoke("reveal_in_explorer", { path: entry.path }).catch((error) => this.reportError(t("context.explorerFailed"), error)));
+        // Grouped layout: a group (with its separator) is only rendered
+        // when it contains entries that actually work for this entry and
+        // pane mode - file-only actions (Print, Lister view, Edit) are
+        // hidden for folders, local-only actions (clipboard files,
+        // shortcuts, printing, favorites) outside local panes, and
+        // read-only archive entries get no Delete/Rename at all.
+        const group = (build) => {
+            const grouped = [];
+            const add = (label, action, enabled = true) => grouped.push({ label, action, enabled });
+            build(add);
+            if (grouped.length) {
+                if (items.length) items.push({ separator: true });
+                items.push(...grouped);
+            }
+        };
+        // Group 1 - open & app actions
+        group((add) => {
+            add(t("context.open"), () => (entry ? this.openEntry(pane, entry) : pane.enter()), Boolean(entry));
+            if (hasEntry) {
+                if (isFile && !archive) add(t("context.edit"), () => this.editFocused());
+                if (isFile && local) {
+                    add(t("context.print"), () => this.printEntry(entry));
+                }
+                if (local) add(t("context.addFavorite"), () => this.addSelectionToFavorites(pane));
+                if (isFile && !archive) add(t("context.viewOpposite"), () => this.previewFocused());
+            }
+        });
+        if (hasEntry) {
+            // Group 2 - system & path actions
+            group((add) => {
+                if (isFile && local) {
+                    add(t("context.openWith"), () => invoke("open_with", { path: entry.path }).catch((error) => this.reportError(t("context.openWithFailed"), error)));
+                }
+                if (!archive) add(t("context.copyPath"), () => this.copyEntryPathsToClipboard(pane));
+                if (local) {
+                    add(t("context.showInExplorer"), () => invoke("reveal_in_explorer", { path: entry.path }).catch((error) => this.reportError(t("context.explorerFailed"), error)));
+                }
+            });
+            // Group 3 - clipboard & archive
+            group((add) => {
+                if (local) {
+                    add(t("context.cut"), () => this.setSelectionClipboard(pane, true));
+                    add(t("context.clipboardCopy"), () => this.setSelectionClipboard(pane, false));
+                    add(t("context.packZip"), () => this.packZip());
+                }
+                if (archive || (local && isFile && entry.name.toLowerCase().endsWith(".zip"))) {
+                    add(t("context.extract"), () => this.extractSelected());
+                }
+            });
+            // Group 4 - manage
+            group((add) => {
+                if (local) add(t("context.createShortcut"), () => this.createEntryShortcut(pane, entry));
+                if (!archive) {
+                    add(t("context.delete"), () => this.deleteSelected());
+                    add(t("context.rename"), () => this.renameSelected());
+                }
+                add(t("context.copy"), () => this.copyOrMove(false));
+                add(t("context.move"), () => this.copyOrMove(true));
+            });
         }
-        add(t("context.viewOpposite"), () => this.previewFocused(), Boolean(entry));
-        if (pane.mode !== "archive") add(t("context.edit"), () => this.editFocused(), Boolean(isFile));
-        add(t("context.rename"), () => this.renameSelected(), Boolean(entry && !entry.parent));
-        add(t("context.copy"), () => this.copyOrMove(false), Boolean(entry));
-        add(t("context.move"), () => this.copyOrMove(true), Boolean(entry));
-        add(t("context.delete"), () => this.deleteSelected(), Boolean(entry));
-        add(t("context.packZip"), () => this.packZip(), pane.mode === "local" && Boolean(entry));
-        if (pane.mode === "archive" || (pane.mode === "local" && isFile && entry.name.toLowerCase().endsWith(".zip"))) {
-            add(t("context.extract"), () => this.extractSelected(), Boolean(entry));
+        // Pane actions (hidden files / refresh / connection / archive exit)
+        group((add) => {
+            if (pane.mode === "local") {
+                add(t("context.toggleHiddenFiles"), () => this.toggleHidden());
+                add(t("context.refresh"), () => pane.refresh());
+            } else if (pane.mode === "remote") {
+                add(t("context.refresh"), () => pane.refresh());
+                add(t("context.disconnect"), () => this.disconnectRemote(pane), true);
+            } else if (pane.mode === "archive") {
+                add(t("context.leaveArchive"), () => pane.goUp(), pane.archiveHistory.length > 0 || Boolean(pane.archive?.dir));
+            }
+        });
+        // Properties is always the very last entry (Windows properties
+        // dialog for local entries, built-in dialog for remote/archive).
+        if (hasEntry) {
+            group((add) => {
+                add(t("context.properties"), () => {
+                    if (local) {
+                        invoke("open_properties", { path: entry.path }).catch((error) => this.reportError(t("properties.readFailed"), error));
+                    } else {
+                        this.showProperties();
+                    }
+                });
+            });
         }
-        add(t("context.properties"), () => this.showProperties(), Boolean(entry && !entry.parent));
-        items.push({ separator: true });
-        if (pane.mode === "local") {
-            add(t("context.toggleHiddenFiles"), () => this.toggleHidden());
-            add(t("context.refresh"), () => pane.refresh());
-        } else if (pane.mode === "remote") {
-            add(t("context.refresh"), () => pane.refresh());
-            add(t("context.disconnect"), () => this.disconnectRemote(pane), true);
-        } else if (pane.mode === "archive") {
-            add(t("context.leaveArchive"), () => pane.goUp(), pane.archiveHistory.length > 0 || Boolean(pane.archive?.dir));
+        this.showContextMenuItems(items, x, y);
+    }
+
+    // Context menu for a free field (no entry under the cursor): paste
+    // (local panes, enabled only when the clipboard holds files), new
+    // folder, pane actions - and Properties of the current folder as the
+    // always-last entry (local panes only).
+    async showFolderContextMenu(pane, x, y) {
+        const local = pane.mode === "local";
+        const archive = pane.mode === "archive";
+        let pasteEnabled = false;
+        if (local) {
+            try {
+                const clipboard = await invoke("clipboard_get_files");
+                pasteEnabled = Boolean(clipboard?.paths?.length);
+            } catch {
+                pasteEnabled = false;
+            }
         }
+        const items = [];
+        const group = (build) => {
+            const grouped = [];
+            const add = (label, action, enabled = true) => grouped.push({ label, action, enabled });
+            build(add);
+            if (grouped.length) {
+                if (items.length) items.push({ separator: true });
+                items.push(...grouped);
+            }
+        };
+        group((add) => {
+            if (local) add(t("context.paste"), () => this.pasteFromClipboard(), pasteEnabled);
+            if (!archive) add(t("context.newFolder"), () => this.createFolder());
+        });
+        group((add) => {
+            if (pane.mode === "local") {
+                add(t("context.toggleHiddenFiles"), () => this.toggleHidden());
+                add(t("context.refresh"), () => pane.refresh());
+            } else if (pane.mode === "remote") {
+                add(t("context.refresh"), () => pane.refresh());
+            } else if (pane.mode === "archive") {
+                add(t("context.refresh"), () => pane.refresh());
+                add(t("context.leaveArchive"), () => pane.goUp(), pane.archiveHistory.length > 0 || Boolean(pane.archive?.dir));
+            }
+        });
+        if (local) {
+            group((add) => {
+                add(t("context.properties"), () => {
+                    invoke("open_properties", { path: pane.localPath }).catch((error) => this.reportError(t("properties.readFailed"), error));
+                });
+            });
+        }
+        this.showContextMenuItems(items, x, y);
+    }
+
+    // Shared rendering/focus handling for both context menus: mnemonic
+    // assignment (localized <u> letter, uniquified at runtime), safe text
+    // escaping, first enabled entry focused for keyboard use.
+    showContextMenuItems(items, x, y) {
+        const menu = document.getElementById("context-menu");
         menu.innerHTML = "";
         // Localized mnemonics like in the menu bar: the <u> letter of the
         // translated label is the keyboard letter; duplicates within this

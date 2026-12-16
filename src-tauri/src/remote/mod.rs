@@ -1162,7 +1162,7 @@ pub async fn remote_download(
             }
         }
         emit_progress(&app, "download", "", done, total, true);
-        Ok(TransferResult { completed, skipped, errors })
+        Ok(TransferResult { completed, skipped, renamed: 0, errors })
     })
     .await
     .map_err(|error| format!("Remote download failed: {error}"))?
@@ -1210,7 +1210,7 @@ pub async fn remote_upload(
             }
         }
         emit_progress(&app, "upload", "", done, total, true);
-        Ok(TransferResult { completed, skipped, errors })
+        Ok(TransferResult { completed, skipped, renamed: 0, errors })
     })
     .await
     .map_err(|error| format!("Remote upload failed: {error}"))?

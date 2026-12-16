@@ -35,10 +35,36 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
 - When leaving a folder, the cursor returns to the folder you came from.
 - Hidden files are shown by default and can be toggled.
 - Swap panes and refresh both panes from the **View** menu.
-- Context menu with Open, Open with…, Show in Explorer, View, Edit, Rename,
-  Copy/Move, Delete, Pack ZIP, Extract, Properties, hidden-file toggle, and
-  refresh. Every entry has a unique underlined mnemonic letter (localized)
-  that activates it directly from the keyboard.
+- Context menu (right-click or Menu key/Shift+F10), grouped with separators:
+  Open/Edit/Print/Add to favorites/View (Lister) –
+  Open with…/Copy path/Show in Explorer – Cut/Copy (to the Windows
+  clipboard as files)/Pack ZIP/Extract – Create shortcut/Delete/Rename/
+  Copy/Move to other pane – pane actions – and **Properties** (Windows
+  dialog for local entries) always as the very last entry. Entries that do
+  not apply (e.g. Print, Edit, or Lister view for folders; local-only
+  actions in remote/archive panes) are hidden. Every entry has a unique
+  underlined mnemonic letter (localized) that activates it directly from
+  the keyboard. Favorites added here are managed and opened via
+  **Tools → Favorites…** or **Ctrl+Shift+F** (adding shows a status
+  confirmation with the total number of saved favorites); while favorites
+  exist they also appear as direct-jump entries at the end of the **File**
+  menu. Printing first shows a preview/confirmation dialog (text content
+  for text files) and only then uses the Windows print verb; for text
+  files without a print verb, opening them in the editor is offered
+  instead. PDFs without a registered print verb offer opening in the
+  default app, and images open in the default app for printing there
+  (the shell print verb makes the Windows Photos print flow fail with an
+  internal-error popup).
+- Right-click (or the Menu key in an empty folder) on a free field opens
+  the folder context menu: Paste (enabled when the clipboard holds files),
+  New folder, hidden-files toggle, Refresh, and Properties of the current
+  folder last. **Ctrl+C** copies the selected entries to the Windows file
+  clipboard, and **Ctrl+V** or **Ctrl+Insert** pastes the clipboard file list into the active
+  local folder — copying it, or moving it (deleting the sources) when it was cut.
+  Name collisions never ask to overwrite: a duplicate gets the next free
+  numbered name automatically (`Murat - 1`, `Murat - 2`, …; files keep their
+  extension, e.g. `Datei - 1.txt`) — also when pasting back into the same
+  folder, for single items and selections alike.
 
 ### Preview (F3)
 
@@ -229,17 +255,17 @@ Release builds produce:
 
 - `MkCommander.exe` – standalone executable (WebView2 runtime required, which
   is present on current Windows 10/11 systems).
-- `MkCommander_3.7.10_x64-setup.exe` – NSIS installer.
-- `MkCommander_3.7.10_x64_en-US.msi` – MSI installer.
-- `MkCommander_3.7.10.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
+- `MkCommander_3.7.11_x64-setup.exe` – NSIS installer.
+- `MkCommander_3.7.11_x64_en-US.msi` – MSI installer.
+- `MkCommander_3.7.11.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
   Store format; identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`), created from the release EXE
   via `scripts/build-msix.ps1` (not part of `npm run build`).
 
-Current version: **3.7.10** (SemVer in Cargo/npm/Tauri, shown in the window
-title bar as `MkCommander v3.7.10`).
+Current version: **3.7.11** (SemVer in Cargo/npm/Tauri, shown in the window
+title bar as `MkCommander v3.7.11`).
 Versioning rule: versions are only bumped on explicit instruction — then
-the patch version increments by 1 (3.7.10 → 3.7.11 → …); see `CHANGELOG.md`.
+the patch version increments by 1 (3.7.11 → 3.7.12 → …); see `CHANGELOG.md`.
 
 Build outputs live under `src-tauri/target/release/` and
 `src-tauri/target/release/bundle/`.

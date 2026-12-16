@@ -61,6 +61,9 @@ pub struct TransferProgress {
 pub struct TransferResult {
     pub completed: usize,
     pub skipped: usize,
+    /// Entries whose destination name was auto-renumbered (`name - 1.ext`)
+    /// instead of overwriting (paste with renameConflicts).
+    pub renamed: usize,
     pub errors: Vec<String>,
 }
 
@@ -357,6 +360,45 @@ pub fn transfer_conflicts(sources: Vec<String>, target_dir: String) -> Vec<Strin
     conflicting_sources(&sources, Path::new(&target_dir))
 }
 
+/// Splits a destination name for renumbering: folders keep their full
+/// name, files split at the last dot (`Datei - 1.txt`); dotfiles without
+/// a stem before the dot count as extension-less.
+fn split_entry_name(file_name: &str, is_dir: bool) -> (String, String) {
+    if is_dir {
+        return (file_name.to_string(), String::new());
+    }
+    match file_name.rfind('.') {
+        Some(index) if index > 0 => (
+            file_name[..index].to_string(),
+            file_name[index + 1..].to_string(),
+        ),
+        _ => (file_name.to_string(), String::new()),
+    }
+}
+
+fn dest_key(path: &Path) -> String {
+    path.to_string_lossy().to_lowercase()
+}
+
+/// Next free destination name in `dir`: the original name is taken, so
+/// try `<stem> - 1`, `<stem> - 2`, ... (extension preserved for files)
+/// until neither the filesystem nor this batch's reserved names collide.
+fn next_free_name(dir: &Path, file_name: &str, is_dir: bool, reserved: &HashSet<String>) -> String {
+    let (stem, extension) = split_entry_name(file_name, is_dir);
+    for number in 1.. {
+        let candidate = if extension.is_empty() {
+            format!("{stem} - {number}")
+        } else {
+            format!("{stem} - {number}.{extension}")
+        };
+        let path = dir.join(&candidate);
+        if !path.exists() && path.symlink_metadata().is_err() && !reserved.contains(&dest_key(&path)) {
+            return candidate;
+        }
+    }
+    unreachable!()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn prepare_transfer(
     app: &AppHandle,
@@ -365,14 +407,17 @@ fn prepare_transfer(
     overwrite: bool,
     overwrite_paths: &HashSet<PathBuf>,
     skip_paths: &HashSet<PathBuf>,
+    rename_conflicts: bool,
     total_bytes: u64,
     total: usize,
-) -> Result<(Vec<(PathBuf, PathBuf)>, usize), String> {
+) -> Result<(Vec<(PathBuf, PathBuf)>, usize, usize), String> {
     if !target_dir.is_dir() {
         return Err(format!("Destination does not exist: {}", target_dir.display()));
     }
     let mut jobs = Vec::new();
     let mut skipped = 0usize;
+    let mut renamed = 0usize;
+    let mut reserved: HashSet<String> = HashSet::new();
     let mut done_bytes = 0u64;
     for (index, source) in sources.iter().enumerate() {
         let source_path = PathBuf::from(source);
@@ -384,12 +429,25 @@ fn prepare_transfer(
             .file_name()
             .ok_or_else(|| format!("Invalid source path: {source}"))?
             .to_os_string();
-        let target = target_dir.join(name);
-        if target.exists() || target.symlink_metadata().is_ok() {
-            if !(overwrite || overwrite_paths.contains(&source_path)) {
+        let mut target = target_dir.join(&name);
+        let taken = target.exists()
+            || target.symlink_metadata().is_ok()
+            || reserved.contains(&dest_key(&target));
+        if taken {
+            if rename_conflicts {
+                let new_name = next_free_name(
+                    target_dir,
+                    &name.to_string_lossy(),
+                    source_path.is_dir(),
+                    &reserved,
+                );
+                target = target_dir.join(new_name);
+                renamed += 1;
+            } else if !(overwrite || overwrite_paths.contains(&source_path)) {
                 return Err(format!("The target already exists: {}", target.display()));
             }
         }
+        reserved.insert(dest_key(&target));
         let bytes = if source_path.is_dir() {
             util::directory_size(&source_path)
         } else {
@@ -409,7 +467,7 @@ fn prepare_transfer(
         done_bytes += bytes;
         jobs.push((source_path, target));
     }
-    Ok((jobs, skipped))
+    Ok((jobs, skipped, renamed))
 }
 
 #[tauri::command]
@@ -420,6 +478,7 @@ pub fn copy_entries(
     overwrite: bool,
     overwrite_paths: Vec<String>,
     skip_paths: Vec<String>,
+    rename_conflicts: Option<bool>,
 ) -> Result<TransferResult, String> {
     let target = PathBuf::from(&target_dir);
     let total = sources.len();
@@ -436,13 +495,14 @@ pub fn copy_entries(
         .sum();
     let overwrite_set: HashSet<PathBuf> = overwrite_paths.iter().map(PathBuf::from).collect();
     let skip_set: HashSet<PathBuf> = skip_paths.iter().map(PathBuf::from).collect();
-    let (jobs, skipped) = prepare_transfer(
+    let (jobs, skipped, renamed) = prepare_transfer(
         &app,
         &sources,
         &target,
         overwrite,
         &overwrite_set,
         &skip_set,
+        rename_conflicts.unwrap_or(false),
         total_bytes,
         total,
     )?;
@@ -482,7 +542,7 @@ pub fn copy_entries(
             },
         );
     }
-    Ok(TransferResult { completed, skipped, errors })
+    Ok(TransferResult { completed, skipped, renamed, errors })
 }
 
 #[tauri::command]
@@ -493,6 +553,7 @@ pub fn move_entries(
     overwrite: bool,
     overwrite_paths: Vec<String>,
     skip_paths: Vec<String>,
+    rename_conflicts: Option<bool>,
 ) -> Result<TransferResult, String> {
     let target = PathBuf::from(&target_dir);
     let total = sources.len();
@@ -509,13 +570,14 @@ pub fn move_entries(
         .sum();
     let overwrite_set: HashSet<PathBuf> = overwrite_paths.iter().map(PathBuf::from).collect();
     let skip_set: HashSet<PathBuf> = skip_paths.iter().map(PathBuf::from).collect();
-    let (jobs, skipped) = prepare_transfer(
+    let (jobs, skipped, renamed) = prepare_transfer(
         &app,
         &sources,
         &target,
         overwrite,
         &overwrite_set,
         &skip_set,
+        rename_conflicts.unwrap_or(false),
         total_bytes,
         total,
     )?;
@@ -555,7 +617,7 @@ pub fn move_entries(
             },
         );
     }
-    Ok(TransferResult { completed, skipped, errors })
+    Ok(TransferResult { completed, skipped, renamed, errors })
 }
 
 #[tauri::command]
@@ -627,7 +689,8 @@ pub fn files_equal(left: String, right: String) -> Result<bool, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::conflicting_sources;
+    use super::{conflicting_sources, next_free_name, split_entry_name};
+    use std::collections::HashSet;
     use std::fs;
     use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -656,5 +719,37 @@ mod tests {
         assert_eq!(conflicts, vec![expected.to_string_lossy().to_string()]);
 
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn split_entry_name_rules() {
+        assert_eq!(split_entry_name("Datei.txt", false), ("Datei".into(), "txt".into()));
+        assert_eq!(split_entry_name("Archiv.tar.gz", false), ("Archiv.tar".into(), "gz".into()));
+        assert_eq!(split_entry_name("Murat", true), ("Murat".into(), "".into()));
+        assert_eq!(split_entry_name("mein.ordner", true), ("mein.ordner".into(), "".into()));
+        assert_eq!(split_entry_name(".gitignore", false), (".gitignore".into(), "".into()));
+        assert_eq!(split_entry_name("ohneendung", false), ("ohneendung".into(), "".into()));
+    }
+
+    #[test]
+    fn next_free_name_numbers_until_free() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_millis())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!("mkcommander-rename-{stamp}"));
+        fs::create_dir_all(&dir).expect("create dir");
+        // Folder: Murat, Murat - 1 exist -> Murat - 2
+        fs::create_dir_all(dir.join("Murat")).unwrap();
+        fs::create_dir_all(dir.join("Murat - 1")).unwrap();
+        assert_eq!(next_free_name(&dir, "Murat", true, &HashSet::new()), "Murat - 2");
+        // File: extension preserved, reserved batch names are skipped too
+        fs::write(dir.join("Datei.txt"), "x").unwrap();
+        fs::write(dir.join("Datei - 1.txt"), "x").unwrap();
+        assert_eq!(next_free_name(&dir, "Datei.txt", false, &HashSet::new()), "Datei - 2.txt");
+        let mut reserved = HashSet::new();
+        reserved.insert(dir.join("Datei - 2.txt").to_string_lossy().to_lowercase());
+        assert_eq!(next_free_name(&dir, "Datei.txt", false, &reserved), "Datei - 3.txt");
+        let _ = fs::remove_dir_all(&dir);
     }
 }
