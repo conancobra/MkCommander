@@ -48,6 +48,7 @@ const SHORTCUT_ROWS = [
     ["Ctrl+Shift+F", "shortcut.favorites"],
     ["Ctrl+D", "shortcut.disconnectRemote"],
     ["Alt+W", "shortcut.playPause"],
+    ["Alt+T", "shortcut.terminal"],
     ["Arrow keys", "shortcut.navigate"],
     ["PageUp / PageDown", "shortcut.pageThrough"],
     ["Home / End", "shortcut.firstLast"],
@@ -71,7 +72,7 @@ function showAbout() {
     openModal({
         title: t("help.aboutTitle"),
         width: "min(560px, 92vw)",
-        body: t("help.aboutBody", { version: "3.7.13" }),
+        body: t("help.aboutBody", { version: "3.7.14" }),
         buttons: [{ label: "Close", value: true, primary: true, cancel: true }],
     });
 }
@@ -464,6 +465,10 @@ export function initMenuBar(app) {
         if (!openMenuEl) {
             if (altOnly && key.length === 1 && !isDialogOpen()) {
                 const letter = key.toLowerCase();
+                // Alt+T is the global terminal shortcut (handled in
+                // main.js) and takes precedence over the Tools menu
+                // mnemonic; every other Alt+letter mnemonic is unchanged.
+                if (letter === "t") return;
                 const menuEl = menus.find((menu) => topButtonOf(menu)?.dataset.mnemonic === letter);
                 if (menuEl) {
                     event.preventDefault();

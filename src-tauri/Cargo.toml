@@ -1,6 +1,6 @@
 [package]
 name = "mkcommander"
-version = "3.7.13"
+version = "3.7.14"
 description = "MkCommander - native dual-pane file manager"
 authors = ["ConanCobra"]
 edition = "2021"
@@ -46,6 +46,7 @@ windows-sys = { version = "0.59", features = [
     "Win32_System_DataExchange",
     "Win32_System_Diagnostics_Debug",
     "Win32_System_Memory",
+    "Win32_System_Registry",
     "Win32_System_Threading",
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",

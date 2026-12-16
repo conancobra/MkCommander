@@ -5,7 +5,7 @@ import { t, initI18n, applyI18n, setLanguage, getAvailableLanguages, getLanguage
 import { initMenuBar } from "./menubar.js";
 import { openMiseDialog } from "./mise.js";
 import { Pane } from "./panes.js";
-import { focusTerminalForPane } from "./terminal.js";
+import { focusTerminalForPane, toggleTerminal } from "./terminal.js";
 import {
     basename,
     debounce,
@@ -64,7 +64,7 @@ class MkCommander {
 
     async start() {
         // Window title bar shows the program name plus the current version.
-        appWindow.setTitle("MkCommander v3.7.13").catch(() => {});
+        appWindow.setTitle("MkCommander v3.7.14").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";
@@ -314,6 +314,14 @@ class MkCommander {
                 return;
             }
             if (isDialogOpen()) return;
+            // Alt+T toggles the active pane's terminal - same Alt+letter
+            // technique as Alt+W below, but handled before the typing
+            // guard so it also works while focus sits in the terminal's
+            // own textarea (or another text field).
+            if (event.altKey && event.key.toLowerCase() === "t") {
+                toggleTerminal(this);
+                return;
+            }
             if (typing) return;
 
             const pane = this.activePane;
@@ -3054,7 +3062,7 @@ class MkCommander {
             group((add) => {
                 add(t("context.properties"), () => {
                     if (local) {
-                        invoke("open_properties", { path: entry.path }).catch((error) => this.reportError(t("properties.readFailed"), error));
+                        invoke("open_properties", { path: entry.path }).catch((error) => this.reportError(t("properties.openFailed"), error));
                     } else {
                         this.showProperties();
                     }
@@ -3140,7 +3148,7 @@ class MkCommander {
         if (local) {
             group((add) => {
                 add(t("context.properties"), () => {
-                    invoke("open_properties", { path: pane.localPath }).catch((error) => this.reportError(t("properties.readFailed"), error));
+                    invoke("open_properties", { path: pane.localPath }).catch((error) => this.reportError(t("properties.openFailed"), error));
                 });
             });
         }

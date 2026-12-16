@@ -246,10 +246,13 @@ export class PreviewController {
             naturalWidth: 0,
             naturalHeight: 0,
             pinch: null,
+            pan: null,
+            panned: false,
         };
         this.imageState = state;
         this.content.innerHTML = "";
         this.content.classList.add("image-preview");
+        image.draggable = false;
         this.content.appendChild(image);
         image.addEventListener("load", () => {
             if (this.imageState !== state) return;
@@ -278,10 +281,78 @@ export class PreviewController {
             const factor = event.deltaY < 0 ? IMAGE_ZOOM_STEP : 1 / IMAGE_ZOOM_STEP;
             this.zoomImage(factor, event.clientX, event.clientY);
         }, { passive: false });
-        // Double-click resets to fit (the 0 key does the same).
-        this.content.addEventListener("dblclick", () => {
-            if (this.imageState) this.fitImage();
+        // Double-click toggles: zoom in (anchored at the click) while the
+        // image fits, back to fit once it is enlarged. A double-click that
+        // follows a pan drag is ignored instead of jumping.
+        this.content.addEventListener("dblclick", (event) => {
+            const state = this.imageState;
+            if (!state) return;
+            if (state.panned) {
+                state.panned = false;
+                return;
+            }
+            if (this.imageOverflow()) {
+                this.fitImage();
+            } else {
+                this.applyImageZoom(
+                    Math.min(MAX_IMAGE_ZOOM, state.zoom * 2),
+                    event.clientX,
+                    event.clientY,
+                );
+            }
         });
+        // Panning with the held left mouse button while the image is
+        // larger than the viewer: moves the scroll offsets, so wheel and
+        // +/- zoom keep working on the same geometry. The threshold keeps
+        // plain clicks (and therefore double-clicks) untouched.
+        this.content.addEventListener("pointerdown", (event) => {
+            const state = this.imageState;
+            if (!state || event.button !== 0 || event.pointerType === "touch") return;
+            if (!this.imageOverflow()) return;
+            state.pan = {
+                pointerId: event.pointerId,
+                x: event.clientX,
+                y: event.clientY,
+                left: this.content.scrollLeft,
+                top: this.content.scrollTop,
+            };
+            this.content.classList.add("panning");
+            try {
+                this.content.setPointerCapture(event.pointerId);
+            } catch {
+                /* pointer capture is optional */
+            }
+        });
+        this.content.addEventListener("pointermove", (event) => {
+            const state = this.imageState;
+            const pan = state?.pan;
+            if (!pan || pan.pointerId !== event.pointerId) return;
+            const dx = event.clientX - pan.x;
+            const dy = event.clientY - pan.y;
+            if (!pan.moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+            pan.moved = true;
+            state.panned = true;
+            // No text/element selection while dragging.
+            event.preventDefault();
+            this.content.scrollLeft = pan.left - dx;
+            this.content.scrollTop = pan.top - dy;
+        });
+        const endPan = (event) => {
+            const state = this.imageState;
+            const pan = state?.pan;
+            if (!pan || pan.pointerId !== event.pointerId) return;
+            state.pan = null;
+            this.content.classList.remove("panning");
+            try {
+                if (this.content.hasPointerCapture(pan.pointerId)) {
+                    this.content.releasePointerCapture(pan.pointerId);
+                }
+            } catch {
+                /* ignore */
+            }
+        };
+        this.content.addEventListener("pointerup", endPan);
+        this.content.addEventListener("pointercancel", endPan);
         // Pinch-to-zoom with two fingers; one finger keeps panning the
         // zoomed image through the native scroll container.
         this.content.addEventListener("touchstart", (event) => {
@@ -314,11 +385,18 @@ export class PreviewController {
 
     resetImageZoom() {
         this.imageState = null;
-        this.content.classList.remove("image-preview");
+        this.content.classList.remove("image-preview", "zoomed", "panning");
         if (this.zoomElement) {
             this.zoomElement.textContent = "";
             this.zoomElement.removeAttribute("title");
         }
+    }
+
+    // True when the image is larger than the visible viewer area (the
+    // condition for panning and for double-click reset).
+    imageOverflow() {
+        return this.content.scrollWidth > this.content.clientWidth + 1
+            || this.content.scrollHeight > this.content.clientHeight + 1;
     }
 
     // Fits the whole image into the visible viewer area (never upscaling
@@ -354,6 +432,7 @@ export class PreviewController {
         state.img.style.height = `${Math.round(state.naturalHeight * next)}px`;
         this.content.scrollLeft = contentX * next - anchorLeft;
         this.content.scrollTop = contentY * next - anchorTop;
+        this.content.classList.toggle("zoomed", this.imageOverflow());
         this.updateZoomLabel();
     }
 

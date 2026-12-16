@@ -1,17 +1,17 @@
 # MkCommander – Technical documentation
 
-This document describes the implementation of MkCommander 3.7.13, the Rust +
+This document describes the implementation of MkCommander 3.7.14, the Rust +
 Tauri 2 rewrite of the JavaFX application CsCommander. It covers architecture,
 module responsibilities, data flow, security decisions, build and packaging,
 and known limitations.
 
-Last updated: 16 December 2026.
+Last updated: 17 December 2026.
 
-Versioning: plain SemVer `X.Y.Z` (currently **3.7.13**); versions are only
+Versioning: plain SemVer `X.Y.Z` (currently **3.7.14**); versions are only
 bumped on explicit instruction — then the patch component increments
-by 1 (3.7.13 → 3.7.14 …), and the
+by 1 (3.7.14 → 3.7.15 …), and the
 displayed form equals the stored form. The window title
-bar shows program name plus stored form (`MkCommander v3.7.13`, from
+bar shows program name plus stored form (`MkCommander v3.7.14`, from
 `tauri.conf.json` and reinforced via `setTitle` in `main.js`).
 `node scripts/check-version.mjs` verifies that all version locations
 (Cargo, Tauri config/title, npm + lockfiles, About text, installer names
@@ -226,6 +226,13 @@ Path and file primitives shared by the other modules:
   executes shell files. This is the F4 path.
 - `open_with` opens the “Open with” dialog; `reveal_in_explorer` selects the
   file in Explorer.
+- `open_properties` normalizes the path first (`normalize_shell_path`:
+  absolute, `.`/`..` and duplicate separators resolved lexically, `\\?\`
+  verbatim prefix stripped, existence checked) and then opens the Windows
+  properties sheet via `ShellExecuteExW` with `SEE_MASK_INVOKEIDLIST` and the
+  foreground window as parent, falling back to `SHObjectProperties`. Both
+  failures are logged and returned with their exact Win32 error codes; the
+  frontend shows them under the localized `properties.openFailed` title.
 - `system_beep` is the last-resort success sound.
 
 ### 3.11 `sync.rs`
@@ -315,7 +322,11 @@ Thin wrapper over `window.__TAURI__.core.invoke`.
   stays fixed. Inputs: `+`/`=`/`-` and numpad via `handlePreviewKey`, wheel
   (non-passive, pointer-anchored), two-finger pinch (`touchstart`/
   `touchmove`, one finger pans through native scrolling) and `0`/
-  double-click for fit-to-window. The factor is shown in `.preview-zoom`.
+  double-click for the zoom toggle (zoom in anchored at the click while
+  the image fits, back to fit once enlarged) and left-button pointer
+  panning while the image overflows the viewer (scroll offsets, so wheel
+  and key zoom keep the same geometry). The factor is shown in
+  `.preview-zoom`.
 - Preview replaces the list in the opposite pane; “Show file list” closes it.
 - Remote preview uses a downloaded temp file cached by remote path.
 - Keyboard: `focusableControls()` lists the preview-panel stops (head
@@ -329,7 +340,8 @@ Thin wrapper over `window.__TAURI__.core.invoke`.
 
 - App bootstrap: settings, drives, initial panes, event listeners.
 - Global keyboard handling (Tab, F2–F8, Delete, Alt+F7, Ctrl+F/A/M/R/D,
-  Alt+W, Space, arrows, PageUp/Down, Home/End, Escape, context menu).
+  Alt+W, Alt+T for the active pane's terminal, Space, arrows,
+  PageUp/Down, Home/End, Escape, context menu).
   Ctrl+F opens the slim profile picker (`showProfilePicker`, saved
   profiles only, no auto-connect; the full Connect dialog from the
   Connections menu is unchanged); Ctrl+D disconnects only when a remote
@@ -576,9 +588,9 @@ clone only needs `npm install`.
 
 - `src-tauri/target/release/mkcommander.exe` and the Tauri launcher
   `MkCommander.exe` app.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.13_x64-setup.exe`.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.13_x64_en-US.msi`.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.13.0_x64.msix` (and
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.14_x64-setup.exe`.
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.14_x64_en-US.msi`.
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.14.0_x64.msix` (and
   `.msixupload`) via `scripts/build-msix.ps1` — MSIX for the Microsoft
   Store with the Partner Center identity (`ConanCobra.MkCommander`,
   publisher `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`, package family

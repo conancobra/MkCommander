@@ -1,9 +1,45 @@
 //! Windows shell integration: default open, open with, editing and Explorer.
 
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 use crate::preview;
+
+/// Normalizes a shell path: trims quotes/whitespace, makes it absolute,
+/// resolves `.`/`..` and duplicate separators lexically (without touching
+/// the filesystem) and strips the `\\?\` verbatim prefix - ShellExecute and
+/// SHObjectProperties reject verbatim paths.
+fn normalize_shell_path(path: &str) -> Result<PathBuf, String> {
+    let trimmed = path.trim().trim_matches('"');
+    if trimmed.is_empty() {
+        return Err("No path was given.".to_string());
+    }
+    let mut candidate = PathBuf::from(trimmed);
+    if candidate.is_relative() {
+        let base = std::env::current_dir()
+            .map_err(|error| format!("Could not resolve the current directory: {error}"))?;
+        candidate = base.join(candidate);
+    }
+    let mut normalized = PathBuf::new();
+    for component in candidate.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                normalized.pop();
+            }
+            other => normalized.push(other.as_os_str()),
+        }
+    }
+    let text = normalized.to_string_lossy().into_owned();
+    let cleaned = if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = text.strip_prefix(r"\\?\") {
+        rest.to_string()
+    } else {
+        text
+    };
+    Ok(PathBuf::from(cleaned))
+}
 
 #[cfg(windows)]
 fn shell_execute(verb: &str, path: &Path) -> bool {
@@ -113,16 +149,71 @@ pub fn print_file(path: String) -> Result<(), String> {
 }
 
 /// Opens the Windows properties sheet for a local file or folder.
+/// The path is normalized to a clean absolute Windows path first and must
+/// exist; the sheet itself is opened by `open_properties_sheet`.
 #[tauri::command]
 pub fn open_properties(path: String) -> Result<(), String> {
-    let item = Path::new(&path);
+    let item = normalize_shell_path(&path)?;
     if !item.exists() {
-        return Err(format!("Path does not exist: {path}"));
+        return Err(format!("Path does not exist: {}", item.display()));
     }
-    if shell_execute("properties", item) {
+    #[cfg(windows)]
+    {
+        open_properties_sheet(&item)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = &item;
+        Err("The properties dialog is only supported on Windows.".to_string())
+    }
+}
+
+/// ShellExecuteEx with SEE_MASK_INVOKEIDLIST is the Explorer-equivalent way
+/// to open the properties sheet (plain ShellExecuteW with the "properties"
+/// verb fails for many items); SHObjectProperties is the direct API
+/// fallback. Both failures are reported with their exact Windows error
+/// codes, and the parent window handle of the foreground window is passed.
+#[cfg(windows)]
+fn open_properties_sheet(path: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::GetLastError;
+    use windows_sys::Win32::UI::Shell::{
+        SHObjectProperties, ShellExecuteExW, SEE_MASK_INVOKEIDLIST, SHELLEXECUTEINFOW, SHOP_FILEPATH,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SW_SHOWNORMAL};
+
+    let verb: Vec<u16> = "properties".encode_utf16().chain(std::iter::once(0)).collect();
+    let file: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    let hwnd = unsafe { GetForegroundWindow() };
+
+    let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
+    info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
+    info.fMask = SEE_MASK_INVOKEIDLIST;
+    info.hwnd = hwnd;
+    info.lpVerb = verb.as_ptr();
+    info.lpFile = file.as_ptr();
+    info.nShow = SW_SHOWNORMAL as i32;
+    if unsafe { ShellExecuteExW(&mut info) } != 0 {
         return Ok(());
     }
-    Err("The properties dialog could not be opened.".to_string())
+    let execute_error = unsafe { GetLastError() };
+    if unsafe { SHObjectProperties(hwnd, SHOP_FILEPATH as u32, file.as_ptr(), std::ptr::null()) } != 0 {
+        return Ok(());
+    }
+    let direct_error = unsafe { GetLastError() };
+    let execute_text = std::io::Error::from_raw_os_error(execute_error as i32);
+    let direct_text = std::io::Error::from_raw_os_error(direct_error as i32);
+    eprintln!(
+        "[properties] {} failed: ShellExecuteEx=0x{execute_error:08X} ({execute_text}); SHObjectProperties=0x{direct_error:08X} ({direct_text})",
+        path.display()
+    );
+    Err(format!(
+        "ShellExecuteEx failed with 0x{execute_error:08X} ({execute_text}); SHObjectProperties failed with 0x{direct_error:08X} ({direct_text})"
+    ))
 }
 
 /// Explorer-style shortcut name next to the target: `<name> - Shortcut.lnk`,
@@ -535,6 +626,24 @@ mod tests {
     #[test]
     fn powershell_single_quote_escaping() {
         assert_eq!(ps_single_quote("C:\\it's.txt"), "'C:\\it''s.txt'");
+    }
+
+    #[test]
+    fn normalizes_shell_paths() {
+        assert_eq!(
+            normalize_shell_path(r#"  "C:\foo\\bar\..\baz"  "#).unwrap(),
+            PathBuf::from(r"C:\foo\baz")
+        );
+        assert_eq!(
+            normalize_shell_path(r"\\?\C:\foo\bar").unwrap(),
+            PathBuf::from(r"C:\foo\bar")
+        );
+        assert_eq!(
+            normalize_shell_path(r"\\?\UNC\server\share\dir").unwrap(),
+            PathBuf::from(r"\\server\share\dir")
+        );
+        assert!(normalize_shell_path("   ").is_err());
+        assert!(normalize_shell_path(r"relative\file.txt").unwrap().is_absolute());
     }
 }
 

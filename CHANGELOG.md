@@ -2,13 +2,29 @@
 
 ## Versioning rule
 
-Plain SemVer `X.Y.Z` (currently 3.7.13): versions are only bumped and
+Plain SemVer `X.Y.Z` (currently 3.7.14): versions are only bumped and
 released on explicit instruction — then the **patch** component increments
 by 1 (3.7.0 → 3.7.1 → 3.7.2 …); stored and displayed forms are identical.
 (Earlier entries 3.00–3.07 used a two-digit display scheme.) On each bump update
 `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package.json`
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
+
+## 3.7.14
+
+- **Alt+T** opens/toggles the active pane's terminal, mirroring the
+  existing Alt+W media shortcut. It takes precedence over the Tools menu
+  mnemonic (which shared the T key).
+- F3 image viewer: a double-click now toggles between zoom-in (anchored at
+  the click position) and fit-to-window, and holding the left mouse button
+  pans an enlarged image; mouse-wheel and `+`/`-` zoom are unchanged.
+- Properties on files/folders (right-click or Menu key): the Windows
+  properties sheet is opened via `ShellExecuteEx` with
+  `SEE_MASK_INVOKEIDLIST` and the foreground window as parent, with
+  `SHObjectProperties` as direct fallback. Paths are normalized to clean
+  absolute Windows paths and checked first; failures log and show the
+  exact Win32 error codes under a localized title
+  (`properties.openFailed`) instead of the hardcoded English message.
 
 ## 3.7.13
 

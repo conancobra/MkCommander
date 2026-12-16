@@ -675,6 +675,7 @@ select:focus {
     align-items: flex-start;
     justify-content: flex-start;
     touch-action: pan-x pan-y;
+    user-select: none;
 }
 
 .preview-content.image-preview img {
@@ -683,6 +684,15 @@ select:focus {
     object-fit: fill;
     margin: auto;
     cursor: zoom-in;
+    -webkit-user-drag: none;
+}
+
+.preview-content.image-preview.zoomed img {
+    cursor: grab;
+}
+
+.preview-content.image-preview.panning img {
+    cursor: grabbing;
 }
 
 .preview-content pre {
