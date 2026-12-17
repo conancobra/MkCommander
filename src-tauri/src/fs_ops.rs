@@ -31,6 +31,49 @@ pub struct EntryDto {
 pub struct DriveDto {
     pub root: String,
     pub label: String,
+    /// "fixed" | "removable" | "network" | "cdrom" | "ramdisk" | "unknown"
+    pub kind: String,
+    pub free_bytes: Option<u64>,
+    pub total_bytes: Option<u64>,
+}
+
+/// Maps a raw GetDriveTypeW result to the frontend kind key.
+fn drive_kind_name(raw: u32) -> &'static str {
+    match raw {
+        2 => "removable",
+        3 => "fixed",
+        4 => "network",
+        5 => "cdrom",
+        6 => "ramdisk",
+        _ => "unknown",
+    }
+}
+
+#[cfg(windows)]
+fn drive_details(root: &str) -> (String, Option<u64>, Option<u64>) {
+    use windows_sys::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW};
+
+    let wide: Vec<u16> = root.encode_utf16().chain(std::iter::once(0)).collect();
+    let kind = drive_kind_name(unsafe { GetDriveTypeW(wide.as_ptr()) }).to_string();
+    let (mut free_available, mut total, mut total_free) = (0u64, 0u64, 0u64);
+    let ok = unsafe {
+        GetDiskFreeSpaceExW(
+            wide.as_ptr(),
+            &mut free_available,
+            &mut total,
+            &mut total_free,
+        )
+    };
+    if ok != 0 && total > 0 {
+        (kind, Some(total_free.min(total)), Some(total))
+    } else {
+        (kind, None, None)
+    }
+}
+
+#[cfg(not(windows))]
+fn drive_details(_root: &str) -> (String, Option<u64>, Option<u64>) {
+    ("fixed".to_string(), None, None)
 }
 
 #[derive(Serialize)]
@@ -242,11 +285,13 @@ fn list_drives_inner() -> Vec<DriveDto> {
             let sender = sender.clone();
             std::thread::spawn(move || {
                 let label = volume_label(&root);
-                let _ = sender.send((index, label));
+                let (kind, free_bytes, total_bytes) = drive_details(&root);
+                let _ = sender.send((index, label, kind, free_bytes, total_bytes));
             });
         }
         drop(sender);
-        let mut labels = vec![String::new(); letters.len()];
+        let mut details: Vec<(String, String, Option<u64>, Option<u64>)> =
+            (0..letters.len()).map(|_| (String::new(), "unknown".to_string(), None, None)).collect();
         let mut received = 0usize;
         let deadline = Instant::now() + std::time::Duration::from_millis(200);
         while received < letters.len() {
@@ -257,8 +302,8 @@ fn list_drives_inner() -> Vec<DriveDto> {
                 break;
             }
             match receiver.recv_timeout(remaining) {
-                Ok((index, label)) => {
-                    labels[index] = label;
+                Ok((index, label, kind, free_bytes, total_bytes)) => {
+                    details[index] = (label, kind, free_bytes, total_bytes);
                     received += 1;
                 }
                 Err(_) => break,
@@ -273,14 +318,20 @@ fn list_drives_inner() -> Vec<DriveDto> {
                 total_start.elapsed()
             );
         }
-        for (letter, label) in letters.iter().zip(labels) {
+        for (letter, (label, kind, free_bytes, total_bytes)) in letters.iter().zip(details) {
             let root = format!("{}:\\", *letter as char);
             let display = if label.is_empty() {
                 root.clone()
             } else {
                 format!("{root} ({label})")
             };
-            drives.push(DriveDto { root, label: display });
+            drives.push(DriveDto {
+                root,
+                label: display,
+                kind,
+                free_bytes,
+                total_bytes,
+            });
         }
     }
     #[cfg(not(windows))]
@@ -288,6 +339,9 @@ fn list_drives_inner() -> Vec<DriveDto> {
         drives.push(DriveDto {
             root: "/".into(),
             label: "/".into(),
+            kind: "fixed".into(),
+            free_bytes: None,
+            total_bytes: None,
         });
     }
     drives
@@ -340,6 +394,39 @@ pub fn create_empty_file(parent: String, name: String) -> Result<String, String>
         }
         Err(error) => Err(error.to_string()),
     }
+}
+
+/// Creates a new empty file in `parent` without ever overwriting: when the
+/// name is taken (file, folder or broken link), `1`, `2`, ... is appended to
+/// the stem before the extension until a free name is found. Returns the
+/// created path. Used for the "New file" dialog's default name.
+#[tauri::command]
+pub fn create_empty_file_unique(parent: String, name: String) -> Result<String, String> {
+    let name = validate_name(&name)?;
+    let parent_path = Path::new(&parent);
+    if !parent_path.is_dir() {
+        return Err(format!("The directory does not exist: {parent}"));
+    }
+    let (stem, extension) = split_entry_name(&name, false);
+    for number in 0.. {
+        let candidate = if number == 0 {
+            name.clone()
+        } else if extension.is_empty() {
+            format!("{stem}{number}")
+        } else {
+            format!("{stem}{number}.{extension}")
+        };
+        let target = parent_path.join(&candidate);
+        if target.exists() || target.symlink_metadata().is_ok() {
+            continue;
+        }
+        match fs::OpenOptions::new().write(true).create_new(true).open(&target) {
+            Ok(_file) => return Ok(target.to_string_lossy().to_string()),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    unreachable!()
 }
 
 #[tauri::command]
@@ -708,7 +795,10 @@ pub fn files_equal(left: String, right: String) -> Result<bool, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{conflicting_sources, next_free_name, split_entry_name};
+    use super::{
+        conflicting_sources, create_empty_file_unique, drive_kind_name, next_free_name,
+        split_entry_name,
+    };
     use std::collections::HashSet;
     use std::fs;
     use std::path::PathBuf;
@@ -741,6 +831,17 @@ mod tests {
     }
 
     #[test]
+    fn drive_kind_name_mapping() {
+        assert_eq!(drive_kind_name(2), "removable");
+        assert_eq!(drive_kind_name(3), "fixed");
+        assert_eq!(drive_kind_name(4), "network");
+        assert_eq!(drive_kind_name(5), "cdrom");
+        assert_eq!(drive_kind_name(6), "ramdisk");
+        assert_eq!(drive_kind_name(0), "unknown");
+        assert_eq!(drive_kind_name(1), "unknown");
+    }
+
+    #[test]
     fn split_entry_name_rules() {
         assert_eq!(split_entry_name("Datei.txt", false), ("Datei".into(), "txt".into()));
         assert_eq!(split_entry_name("Archiv.tar.gz", false), ("Archiv.tar".into(), "gz".into()));
@@ -748,6 +849,30 @@ mod tests {
         assert_eq!(split_entry_name("mein.ordner", true), ("mein.ordner".into(), "".into()));
         assert_eq!(split_entry_name(".gitignore", false), (".gitignore".into(), "".into()));
         assert_eq!(split_entry_name("ohneendung", false), ("ohneendung".into(), "".into()));
+    }
+
+    #[test]
+    fn create_empty_file_unique_numbers_collisions() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_millis())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!("mkcommander-newfile-{stamp}"));
+        fs::create_dir_all(&dir).expect("create dir");
+        let parent = dir.to_string_lossy().to_string();
+        // Existing file: first free candidate is Datei1.txt, then Datei2.txt.
+        fs::write(dir.join("Datei.txt"), "keep").unwrap();
+        let second = create_empty_file_unique(parent.clone(), "Datei.txt".into()).unwrap();
+        assert_eq!(PathBuf::from(&second), dir.join("Datei1.txt"));
+        let third = create_empty_file_unique(parent.clone(), "Datei.txt".into()).unwrap();
+        assert_eq!(PathBuf::from(&third), dir.join("Datei2.txt"));
+        // Existing folder with the same name is skipped as well.
+        fs::create_dir(dir.join("Ordner")).unwrap();
+        let folder = create_empty_file_unique(parent.clone(), "Ordner".into()).unwrap();
+        assert_eq!(PathBuf::from(&folder), dir.join("Ordner1"));
+        // The original file is untouched.
+        assert_eq!(fs::read_to_string(dir.join("Datei.txt")).unwrap(), "keep");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

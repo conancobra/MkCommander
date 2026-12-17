@@ -1,4 +1,4 @@
-# MkCommander 3.7.14 – Final report
+# MkCommander 3.7.15 – Final report
 
 Status: complete. MkCommander is a native Rust + Tauri 2 rewrite of the JavaFX
 application CsCommander. The UI is plain HTML/CSS/ES modules in `src/`; all
@@ -11,11 +11,11 @@ Date: 17 December 2026
 `npm run build` produces:
 
 - `src-tauri/target/release/mkcommander.exe` – standalone executable.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.14_x64-setup.exe` –
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.15_x64-setup.exe` –
   NSIS installer.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.14_x64_en-US.msi` –
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.15_x64_en-US.msi` –
   MSI installer.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.14.0_x64.msix` (+
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.15.0_x64.msix` (+
   `.msixupload`) via `scripts/build-msix.ps1` – Microsoft Store package
   (identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`).
@@ -26,9 +26,9 @@ automatically before `dev`/`build`) and is not tracked by Git.
 ## Verification
 
 - `cargo check --manifest-path src-tauri\Cargo.toml`: no errors.
-- `cargo test --manifest-path src-tauri\Cargo.toml`: 51 passed, 0 failed.
+- `cargo test --manifest-path src-tauri\Cargo.toml`: 53 passed, 0 failed.
 - `npm run build` (17 December 2026): succeeded; EXE, NSIS installer
-  (2.84 MiB), and MSI installer (3.71 MiB) were produced; the MSIX package
+  (2.85 MiB), and MSI installer (3.71 MiB) were produced; the MSIX package
   (`.msix` + `.msixupload`) was created with `scripts/build-msix.ps1`.
 - Manual smoke test: start, panel switching, F3 preview on/off, F4 on a `.bat`,
   F5/F6, F7/F8, archive browse/extract, FTP/FTPS/SFTP connect/list/transfer,
@@ -68,7 +68,7 @@ automatically before `dev`/`build`) and is not tracked by Git.
   pane (command dropdown, URL field, context-aware options dropdown).
 - FTP connects into the currently active pane; the hidden-files toggle is
   synced across button and both panes and persisted across restarts.
-- See `CHANGELOG.md` for the version history (current: 3.7.14).
+- See `CHANGELOG.md` for the version history (current: 3.7.15).
 
 ## Recent fixes
 
@@ -85,6 +85,14 @@ automatically before `dev`/`build`) and is not tracked by Git.
   (`SEE_MASK_INVOKEIDLIST`, foreground window as parent) with
   `SHObjectProperties` fallback; paths are normalized and failures show the
   exact Win32 error codes under the localized `properties.openFailed` title.
+- **Immediate file state after edits:** a local edit watcher (and a window
+  focus re-check) refreshes the listing, size/date and an open preview as
+  soon as the editor saves, preserving the selection.
+- **New file:** confirming the untouched default name auto-numbers on
+  collisions (`new_file1.txt`, `new_file2.txt`, ...) instead of failing.
+- **Drive bar & path row:** per-type drive icons, a clickable drive letter
+  bar right of the dropdown, the path on its own row underneath, free/used
+  space with usage bar, and a dynamically refreshing drive list.
 - **FTP over IPv6:** EPSV is used on IPv6 control connections and classic PASV
   on IPv4, fixing `425 You cannot use PASV on IPv6 connections`.
 - **Remote listings:** MLSD is parsed per RFC 3659 and LIST is used as a

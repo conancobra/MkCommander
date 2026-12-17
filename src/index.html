@@ -82,13 +82,17 @@
     <main id="panes">
         <section class="pane" id="pane-left" data-side="left">
             <div class="pane-toolbar">
-                <div class="drive" title="Select drive" data-i18n-title="toolbar.selectDrive"><button type="button" class="drive-btn" aria-haspopup="listbox" aria-expanded="false">C:\</button><div class="drive-menu hidden" role="listbox"></div></div>
-                <input class="path-input" type="text" spellcheck="false" title="Current path" data-i18n-title="toolbar.currentPath" />
+                <div class="drive" title="Select drive" data-i18n-title="toolbar.selectDrive"><button type="button" class="drive-btn" aria-haspopup="listbox" aria-expanded="false"><span class="drive-icon">💽</span><span class="drive-root">C:\</span></button><div class="drive-menu hidden" role="listbox"></div></div>
+                <div class="drive-bar" role="group" aria-label="Available drives" data-i18n-aria-label="toolbar.driveBar"></div>
                 <button class="btn-browse" title="Choose folder" data-i18n-title="toolbar.chooseFolder">…</button>
                 <button class="btn-up" title="Parent folder (Backspace)" data-i18n-title="toolbar.parentFolder">↑</button>
                 <button class="btn-refresh" title="Refresh (Ctrl+R)" data-i18n-title="toolbar.refresh">↻</button>
                 <input class="filter-input" type="text" spellcheck="false" placeholder="Filter" data-i18n-placeholder="toolbar.filterPlaceholder" title="Filter the list" data-i18n-title="toolbar.filterTitle" />
                 <span class="pane-remote-badge"></span>
+            </div>
+            <div class="pane-pathbar">
+                <input class="path-input" type="text" spellcheck="false" title="Current path" data-i18n-title="toolbar.currentPath" />
+                <span class="drive-storage" hidden><span class="drive-storage-bar"><span class="drive-storage-fill"></span></span><span class="drive-storage-text"></span></span>
             </div>
             <div class="list-header">
                 <div data-col="name" data-i18n="columns.name">Name</div>
@@ -157,13 +161,17 @@
 
         <section class="pane" id="pane-right" data-side="right">
             <div class="pane-toolbar">
-                <div class="drive" title="Select drive" data-i18n-title="toolbar.selectDrive"><button type="button" class="drive-btn" aria-haspopup="listbox" aria-expanded="false">C:\</button><div class="drive-menu hidden" role="listbox"></div></div>
-                <input class="path-input" type="text" spellcheck="false" title="Current path" data-i18n-title="toolbar.currentPath" />
+                <div class="drive" title="Select drive" data-i18n-title="toolbar.selectDrive"><button type="button" class="drive-btn" aria-haspopup="listbox" aria-expanded="false"><span class="drive-icon">💽</span><span class="drive-root">C:\</span></button><div class="drive-menu hidden" role="listbox"></div></div>
+                <div class="drive-bar" role="group" aria-label="Available drives" data-i18n-aria-label="toolbar.driveBar"></div>
                 <button class="btn-browse" title="Choose folder" data-i18n-title="toolbar.chooseFolder">…</button>
                 <button class="btn-up" title="Parent folder (Backspace)" data-i18n-title="toolbar.parentFolder">↑</button>
                 <button class="btn-refresh" title="Refresh (Ctrl+R)" data-i18n-title="toolbar.refresh">↻</button>
                 <input class="filter-input" type="text" spellcheck="false" placeholder="Filter" data-i18n-placeholder="toolbar.filterPlaceholder" title="Filter the list" data-i18n-title="toolbar.filterTitle" />
                 <span class="pane-remote-badge"></span>
+            </div>
+            <div class="pane-pathbar">
+                <input class="path-input" type="text" spellcheck="false" title="Current path" data-i18n-title="toolbar.currentPath" />
+                <span class="drive-storage" hidden><span class="drive-storage-bar"><span class="drive-storage-fill"></span></span><span class="drive-storage-text"></span></span>
             </div>
             <div class="list-header">
                 <div data-col="name" data-i18n="columns.name">Name</div>

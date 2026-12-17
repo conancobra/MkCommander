@@ -322,7 +322,7 @@ select:focus {
 }
 
 .pane-toolbar .drive {
-    width: 74px;
+    width: 128px;
     flex: 0 0 auto;
     position: relative;
 }
@@ -331,14 +331,24 @@ select:focus {
     width: 100%;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 4px;
+    gap: 5px;
     background: #23282e;
     color: var(--text);
     border: 1px solid #111;
     border-radius: 3px;
     padding: 3px 6px;
     font-weight: 400;
+}
+
+.pane-toolbar .drive-icon {
+    flex: 0 0 auto;
+    font-size: 13px;
+    line-height: 1;
+}
+
+.pane-toolbar .drive-root {
+    flex: 1;
+    text-align: left;
 }
 
 .pane-toolbar .drive-btn::after {
@@ -354,6 +364,47 @@ select:focus {
 .pane-toolbar .drive-btn:disabled {
     opacity: 0.45;
     cursor: default;
+}
+
+/* Total Commander-style drive letter bar right of the dropdown: icon +
+   letter for every present drive, horizontally scrollable when needed. */
+.pane-toolbar .drive-bar {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.pane-toolbar .drive-letter {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex: 0 0 auto;
+    background: #23282e;
+    color: var(--text);
+    border: 1px solid #111;
+    border-radius: 3px;
+    padding: 2px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.pane-toolbar .drive-letter:hover {
+    background: #2e343b;
+}
+
+.pane-toolbar .drive-letter.active {
+    background: var(--accent);
+    color: #191c20;
+    border-color: #000;
+}
+
+.pane-toolbar .drive-letter .drive-icon {
+    font-size: 12px;
 }
 
 .drive-menu {
@@ -398,9 +449,58 @@ select:focus {
     text-align: center;
 }
 
-.pane-toolbar .path-input {
+.drive-option .drive-icon {
+    flex: 0 0 auto;
+    width: 18px;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1;
+}
+
+/* Own path row directly under the drive toolbar: editable current path
+   plus the selected drive's free/used space with a small usage bar. */
+.pane-pathbar {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    background: var(--frame-light);
+    border-bottom: 1px solid var(--border);
+}
+
+.pane-pathbar .path-input {
     flex: 1;
     min-width: 40px;
+}
+
+.drive-storage {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    color: var(--text-dim);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.drive-storage[hidden] {
+    display: none;
+}
+
+.drive-storage-bar {
+    width: 84px;
+    height: 7px;
+    background: #171b1f;
+    border: 1px solid #0d1013;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.drive-storage-fill {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--accent);
 }
 
 .pane-toolbar .filter-input {
@@ -432,6 +532,16 @@ select:focus {
 }
 
 .pane.archive .pane-toolbar .drive {
+    display: none;
+}
+
+.pane.remote .pane-toolbar .drive-bar,
+.pane.archive .pane-toolbar .drive-bar {
+    display: none;
+}
+
+.pane.remote .drive-storage,
+.pane.archive .drive-storage {
     display: none;
 }
 

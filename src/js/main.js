@@ -9,6 +9,7 @@ import { focusTerminalForPane, toggleTerminal } from "./terminal.js";
 import {
     basename,
     debounce,
+    dirname,
     driveOf,
     escapeHtml,
     formatSize,
@@ -60,11 +61,13 @@ class MkCommander {
         this.quickSearch = null;
         this.backgroundTransfer = null;
         this.showHiddenFiles = true;
+        this.drivesRefresh = null;
+        this.drivesCheckedAt = 0;
     }
 
     async start() {
         // Window title bar shows the program name plus the current version.
-        appWindow.setTitle("MkCommander v3.7.14").catch(() => {});
+        appWindow.setTitle("MkCommander v3.7.15").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";
@@ -109,6 +112,45 @@ class MkCommander {
         this.setStatus(t("status.ready"));
         this.checkMiseAvailability();
         this.maybeShowIntro();
+        // Dynamically pick up drives that are connected/removed and free
+        // space changes while the app keeps running (focus/open/refresh
+        // trigger it sooner; this is the periodic safety net).
+        window.setInterval(() => {
+            if (document.hasFocus()) this.refreshDrives();
+        }, 30000);
+    }
+
+    // Re-reads the drive list (labels, types, free/total space). Deduped
+    // while a request runs and throttled to one check per 5 s unless
+    // forced; both panes re-render only when something actually changed.
+    async refreshDrives(force = false) {
+        if (this.drivesRefresh) return this.drivesRefresh;
+        if (!force && Date.now() - this.drivesCheckedAt < 5000) return;
+        this.drivesRefresh = (async () => {
+            try {
+                const drives = await invoke("list_drives");
+                this.drivesCheckedAt = Date.now();
+                const signature = (list) => (list || [])
+                    .map((drive) => [drive.root, drive.label, drive.kind, drive.freeBytes, drive.totalBytes].join("|"))
+                    .join("\n");
+                if (signature(drives) === signature(this.drives)) return;
+                this.drives = drives;
+                if (this.settings?.directories?.drives) {
+                    this.drives.forEach((drive) => {
+                        if (!this.settings.directories.drives[drive.root]) {
+                            this.settings.directories.drives[drive.root] = drive.root;
+                        }
+                    });
+                }
+                this.leftPane?.updateDriveOptions();
+                this.rightPane?.updateDriveOptions();
+            } catch {
+                // Drive enumeration is best-effort; keep the last list.
+            } finally {
+                this.drivesRefresh = null;
+            }
+        })();
+        return this.drivesRefresh;
     }
 
     async initializePanes() {
@@ -175,6 +217,11 @@ class MkCommander {
         window.addEventListener("contextmenu", suppressNativeContextMenu, true);
         document.addEventListener("contextmenu", suppressNativeContextMenu, true);
         window.addEventListener("resize", () => this.updateSortIndicators());
+        // Returning from an external editor/program: re-check edited files
+        // and re-read the active folder if its content changed.
+        window.addEventListener("focus", () => {
+            this.onWindowFocus().catch(() => {});
+        });
     }
 
     switchPane() {
@@ -890,6 +937,7 @@ class MkCommander {
         if (pane.mode === "local") {
             try {
                 await invoke("open_in_editor", { path: entry.path });
+                this.watchLocalEdit(entry.path);
                 this.setStatus(t("status.editingName", { name: entry.name }));
             } catch (error) {
                 this.reportError(t("status.editorStartFailed"), error);
@@ -944,6 +992,95 @@ class MkCommander {
             }
         }, 1500);
         this.editWatchers.set(remotePath, watcher);
+    }
+
+    // Local counterpart of watchRemoteEdit: polls the edited file's stamp
+    // (modified time + size) and refreshes the listing and an open preview
+    // of that file as soon as the editor saves - no manual pane refresh.
+    // The check also runs immediately when the window regains focus (back
+    // from the external editor), so the size updates without waiting for
+    // the next poll tick.
+    watchLocalEdit(path) {
+        const existing = this.editWatchers.get(path);
+        if (existing) clearInterval(existing.timer);
+        const watcher = { timer: null, last: null, check: null };
+        const check = async () => {
+            let stamp;
+            try {
+                stamp = await invoke("file_stamp", { path });
+            } catch {
+                // File renamed/deleted: nothing left to watch.
+                clearInterval(watcher.timer);
+                this.editWatchers.delete(path);
+                return;
+            }
+            if (!watcher.last) {
+                watcher.last = stamp;
+                return;
+            }
+            if (stamp[0] === watcher.last[0] && stamp[1] === watcher.last[1]) return;
+            watcher.last = stamp;
+            await this.refreshEditedFile(path);
+        };
+        watcher.check = check;
+        invoke("file_stamp", { path })
+            .then((stamp) => {
+                watcher.last = stamp;
+            })
+            .catch(() => {});
+        watcher.timer = setInterval(check, 1000);
+        this.editWatchers.set(path, watcher);
+    }
+
+    // Refreshes every local pane showing the edited file's folder and
+    // re-renders an open preview of the file, so size/modified date and
+    // content update immediately after saving.
+    async refreshEditedFile(path) {
+        const panes = [this.leftPane, this.rightPane].filter(Boolean);
+        // dirname() returns forward slashes while pane paths use
+        // backslashes - unify separators before comparing, otherwise no
+        // pane ever matches and the list stays stale.
+        const normalize = (value) => String(value || "")
+            .replaceAll("\\", "/")
+            .replace(/\/+$/, "")
+            .toLowerCase();
+        const directory = normalize(dirname(path));
+        const previews = panes
+            .filter((pane) => pane.preview?.isOpen && pane.preview.current?.path === path)
+            .map((pane) => ({ pane, current: { ...pane.preview.current } }));
+        for (const pane of panes) {
+            if (pane.mode !== "local" || normalize(pane.localPath) !== directory) continue;
+            await pane.refresh({ preserveKey: path });
+        }
+        for (const { pane, current } of previews) {
+            pane.preview.show(current).catch(() => {});
+        }
+    }
+
+    // On window focus (back from an external program/editor) re-checks all
+    // local edit watchers immediately and re-reads the active local folder
+    // only when its listing actually changed - preserving the selection via
+    // refresh()'s default preserveKey and avoiding flickering rebuilds.
+    // Skipped while a dialog, menu, quick search or preview owns the UI.
+    async onWindowFocus() {
+        this.refreshDrives(true);
+        for (const watcher of this.editWatchers.values()) {
+            watcher.check?.();
+        }
+        const pane = this.activePane;
+        if (!pane || pane.mode !== "local" || !pane.localPath || pane.loading) return;
+        if (isDialogOpen() || this.contextMenuOpen || this.quickSearch || pane.preview?.isOpen) return;
+        let entries;
+        try {
+            entries = await invoke("list_local", { path: pane.localPath, showHidden: pane.showHidden });
+        } catch {
+            return;
+        }
+        const signature = (list) => (list || [])
+            .map((entry) => `${entry.name}|${entry.size}|${entry.modifiedMs ?? ""}|${entry.directory ? 1 : 0}`)
+            .join("\n");
+        if (signature(entries) === signature(pane.allEntries)) return;
+        await pane.refresh();
     }
 
     stopEditWatchers() {
@@ -2811,6 +2948,7 @@ class MkCommander {
                 if (!confirmed) return;
                 try {
                     await invoke("open_in_editor", { path: entry.path });
+                    this.watchLocalEdit(entry.path);
                     this.setStatus(t("context.openedForPrint"));
                 } catch (error) {
                     this.reportError(t("context.printFailed"), error);
@@ -3073,24 +3211,36 @@ class MkCommander {
     }
 
     // Free-field "New file": prompts for a name (sensible localized
-    // default), validates it, refuses existing names, creates the empty
-    // file in the pane's current folder and focuses it.
+    // default), validates it and creates the empty file in the pane's
+    // current folder, then focuses it. The untouched default name is
+    // auto-numbered on collisions (new_file1.txt, new_file2.txt, ...);
+    // a name typed by the user keeps the strict existence check.
     async showNewFileDialog(pane) {
         if (pane.mode !== "local") return;
-        const name = await promptText(t("context.newFileTitle"), t("context.fileNameLabel"), t("context.newFileDefault"));
+        const defaultName = t("context.newFileDefault");
+        const name = await promptText(t("context.newFileTitle"), t("context.fileNameLabel"), defaultName);
         if (!name) return;
         const trimmed = name.trim();
         if (!trimmed || trimmed === "." || trimmed === ".." || trimmed.includes("/") || trimmed.includes("\\")) {
             this.setStatus(t("context.invalidFileName"), true);
             return;
         }
-        const target = joinLocal(pane.localPath, trimmed);
+        let createdPath = joinLocal(pane.localPath, trimmed);
         try {
-            if (await invoke("path_exists", { path: target })) {
-                this.setStatus(t("context.fileExists", { name: trimmed }), true);
-                return;
+            if (trimmed === defaultName) {
+                // Language-independent: the backend numbers the collision
+                // whatever the localized default name looks like.
+                createdPath = await invoke("create_empty_file_unique", {
+                    parent: pane.localPath,
+                    name: trimmed,
+                });
+            } else {
+                if (await invoke("path_exists", { path: createdPath })) {
+                    this.setStatus(t("context.fileExists", { name: trimmed }), true);
+                    return;
+                }
+                await invoke("create_empty_file", { parent: pane.localPath, name: trimmed });
             }
-            await invoke("create_empty_file", { parent: pane.localPath, name: trimmed });
         } catch (error) {
             if (String(error?.message || error).includes("ALREADY_EXISTS")) {
                 this.setStatus(t("context.fileExists", { name: trimmed }), true);
@@ -3099,8 +3249,9 @@ class MkCommander {
             }
             return;
         }
-        this.setStatus(t("context.fileCreated", { name: trimmed }));
-        await pane.refresh({ focusPath: target });
+        const createdName = basename(createdPath);
+        this.setStatus(t("context.fileCreated", { name: createdName }));
+        await pane.refresh({ focusPath: createdPath });
     }
 
     // Context menu for a free field (no entry under the cursor): paste

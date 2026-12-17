@@ -84,6 +84,7 @@ pub fn run() {
             fs_ops::delete_to_trash,
             fs_ops::delete_permanent,
             fs_ops::properties,
+            fs_ops::create_empty_file_unique,
             fs_ops::path_exists,
             fs_ops::is_directory,
             fs_ops::parent_path,

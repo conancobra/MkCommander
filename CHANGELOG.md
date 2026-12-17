@@ -2,13 +2,32 @@
 
 ## Versioning rule
 
-Plain SemVer `X.Y.Z` (currently 3.7.14): versions are only bumped and
+Plain SemVer `X.Y.Z` (currently 3.7.15): versions are only bumped and
 released on explicit instruction — then the **patch** component increments
 by 1 (3.7.0 → 3.7.1 → 3.7.2 …); stored and displayed forms are identical.
 (Earlier entries 3.00–3.07 used a two-digit display scheme.) On each bump update
 `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package.json`
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
+
+## 3.7.15
+
+- The edited file's state updates immediately after saving: the local edit
+  watcher refreshes the listing and an open preview as soon as the editor
+  saves, and returning to the window re-checks edited files and re-reads
+  the active folder when it changed - no more stale size/date until a
+  manual refresh (selection is preserved).
+- Free-field **New file**: when the default name is confirmed unchanged and
+  already exists, the new file is created with an appended number before
+  the extension (`new_file1.txt`, `new_file2.txt`, ...) instead of failing;
+  custom names keep the strict existence check.
+- Pane header redesign: the path field moved to its own row under the
+  toolbar, every drive shows a type icon (hard disk, removable/USB,
+  network, CD/DVD, RAM disk) in the selector and dropdown, a drive letter
+  bar right of the dropdown lists all present drives (click to switch,
+  current highlighted), and the path row shows the selected drive's
+  free/used space with a usage bar. The drive list refreshes dynamically
+  when drives are connected/removed and after file operations.
 
 ## 3.7.14
 

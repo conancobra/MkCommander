@@ -1,17 +1,17 @@
 # MkCommander – Technical documentation
 
-This document describes the implementation of MkCommander 3.7.14, the Rust +
+This document describes the implementation of MkCommander 3.7.15, the Rust +
 Tauri 2 rewrite of the JavaFX application CsCommander. It covers architecture,
 module responsibilities, data flow, security decisions, build and packaging,
 and known limitations.
 
 Last updated: 17 December 2026.
 
-Versioning: plain SemVer `X.Y.Z` (currently **3.7.14**); versions are only
+Versioning: plain SemVer `X.Y.Z` (currently **3.7.15**); versions are only
 bumped on explicit instruction — then the patch component increments
-by 1 (3.7.14 → 3.7.15 …), and the
+by 1 (3.7.15 → 3.7.16 …), and the
 displayed form equals the stored form. The window title
-bar shows program name plus stored form (`MkCommander v3.7.14`, from
+bar shows program name plus stored form (`MkCommander v3.7.15`, from
 `tauri.conf.json` and reinforced via `setTitle` in `main.js`).
 `node scripts/check-version.mjs` verifies that all version locations
 (Cargo, Tauri config/title, npm + lockfiles, About text, installer names
@@ -138,7 +138,14 @@ MkCommander/
 - `list_drives()` enumerates `A:`–`Z:` and reads volume labels with
   `GetVolumeInformationW`. The DTO `label` is the full display text
   (`C:\ (System)`); the drive dropdown shows only the root (`C:\`) while
-  closed and the full label in the open list.
+  closed and the full label in the open list. The same worker threads also
+  return the drive type (`GetDriveTypeW` mapped to `kind`: fixed,
+  removable, network, cdrom, ramdisk, unknown) and free/total space
+  (`GetDiskFreeSpaceExW`, `freeBytes`/`totalBytes`, `None` when
+  unavailable); the 200 ms label deadline applies to all of it. The
+  frontend re-reads the list dynamically (`refreshDrives`, deduped and
+  throttled) on drive-menu open, window focus, pane refresh and a 30 s
+  timer, re-rendering the drive selectors only on changes.
 - `create_folder`, `rename_path`, `properties`, `path_exists`,
   `is_directory`, `parent_path`, `directory_size`, `files_equal`.
 - `copy_entries` / `move_entries` accept `sources`, `target_dir`,
@@ -290,9 +297,14 @@ remote watcher.
   integrations (find, compare, synchronize, mise, terminal); **Help** =
   documentation/about only. New features go into exactly one category by
   this order, with one unique mnemonic letter per menu.
-- Each pane has a drive selector, path input, browse/parent/refresh buttons,
-  filter input, remote badge, sortable header (`Name`, `Ext`, `Size`,
-  `Modified`), virtualized list body, preview panel, and footer.
+- Each pane has a drive selector (with per-type icon) and a drive letter
+  bar right of it (icon + letter for every present drive, click switches,
+  current drive highlighted, horizontally scrollable), plus browse/parent/
+  refresh buttons and filter input in the toolbar row, and its own path
+  row directly underneath (editable path input plus the selected drive's
+  free/used space with usage bar), a remote badge, sortable header
+  (`Name`, `Ext`, `Size`, `Modified`), virtualized list body, preview
+  panel, and footer.
 - Dark frame / grey panel / yellow button theme with a green preview toggle.
 
 ### 4.2 `api.js`
@@ -358,6 +370,16 @@ Thin wrapper over `window.__TAURI__.core.invoke`.
   progress overlay, remote transfer directions, archive pack/extract.
 - F3 preview toggle semantics and automatic-preview state (off at startup,
   the first F3 enables it).
+- Edit watchers (`editWatchers`): `watchRemoteEdit` polls a downloaded
+  remote file, uploads it back and refreshes the remote pane after saves;
+  `watchLocalEdit` polls `file_stamp` (modified time + size) of a locally
+  edited file and calls `refreshEditedFile`, which refreshes every local
+  pane showing that folder (`preserveKey` keeps the cursor; separators are
+  unified before comparing `dirname()` with the pane path) and re-renders
+  an open preview of the file as soon as the editor saves. On window
+  focus, `onWindowFocus` re-checks all local watchers immediately and
+  re-lists the active local folder, refreshing only when the entry
+  signature changed (no flicker, selection preserved).
 - File/folder context menu (`showContextMenu`, right-click or Menu key /
   Shift+F10, immediate keyboard focus) in fixed groups separated by lines:
   open/edit/print/favorite/view, open-with/copy-path/show-in-explorer,
@@ -386,7 +408,10 @@ Thin wrapper over `window.__TAURI__.core.invoke`.
   entries carry their own mnemonic letters).
   A free-field right-click (or Menu key in a folder without entries) opens
   the folder menu (`showFolderContextMenu`): Paste/New folder/New file
-  (local only; name prompt + `create_empty_file`), pane actions, and the
+  (local only; name prompt + `create_empty_file`, or
+  `create_empty_file_unique` when the localized default name is confirmed
+  unchanged - it appends `1`, `2`, ... before the extension on collisions),
+  pane actions, and the
   current folder's Properties last. The mise dialog can be minimized via
   its title-bar `_` button (a real close with preserved state: the job,
   packages and console output survive in the detached element and are
@@ -588,9 +613,9 @@ clone only needs `npm install`.
 
 - `src-tauri/target/release/mkcommander.exe` and the Tauri launcher
   `MkCommander.exe` app.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.14_x64-setup.exe`.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.14_x64_en-US.msi`.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.14.0_x64.msix` (and
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.15_x64-setup.exe`.
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.15_x64_en-US.msi`.
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.15.0_x64.msix` (and
   `.msixupload`) via `scripts/build-msix.ps1` — MSIX for the Microsoft
   Store with the Partner Center identity (`ConanCobra.MkCommander`,
   publisher `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`, package family

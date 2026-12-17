@@ -149,6 +149,10 @@ export class Pane {
         this.driveBox = this.el.querySelector(".drive");
         this.driveBtn = this.el.querySelector(".drive-btn");
         this.driveMenu = this.el.querySelector(".drive-menu");
+        this.driveBar = this.el.querySelector(".drive-bar");
+        this.driveStorage = this.el.querySelector(".drive-storage");
+        this.driveStorageText = this.el.querySelector(".drive-storage-text");
+        this.driveStorageFill = this.el.querySelector(".drive-storage-fill");
         this.driveOpen = false;
         this.driveHighlight = -1;
         this.driveActiveRoot = "";
@@ -309,6 +313,10 @@ export class Pane {
         this.driveMenu?.addEventListener("click", (event) => {
             const row = event.target.closest(".drive-option");
             if (row) this.selectDrive(row.dataset.root);
+        });
+        this.driveBar?.addEventListener("click", (event) => {
+            const button = event.target.closest("[data-root]");
+            if (button) this.selectDrive(button.dataset.root);
         });
         this.driveBox?.addEventListener("keydown", (event) => {
             if (this.mode !== "local" || this.driveBtn?.disabled) return;
@@ -868,6 +876,9 @@ export class Pane {
                 preserveKey: previousKey,
             });
             this.updatePathBar();
+            // File operations change free space: refresh drive data
+            // (throttled/deduplicated in the app layer).
+            this.app.refreshDrives?.();
         } catch (error) {
             this.reportError(t("panes.refreshFailed"), error);
         } finally {
@@ -1306,6 +1317,104 @@ export class Pane {
         return Array.from(this.driveMenu?.querySelectorAll(".drive-option") || []);
     }
 
+    // Total Commander-style drive type icons (distinguishable per kind).
+    driveIcon(drive) {
+        switch (drive?.kind) {
+            case "fixed": return "💽";
+            case "removable": return "🔌";
+            case "network": return "🌐";
+            case "cdrom": return "💿";
+            case "ramdisk": return "⚡";
+            default: return "❔";
+        }
+    }
+
+    driveKindLabel(drive) {
+        const keys = {
+            fixed: "toolbar.driveKindFixed",
+            removable: "toolbar.driveKindRemovable",
+            network: "toolbar.driveKindNetwork",
+            cdrom: "toolbar.driveKindCdrom",
+            ramdisk: "toolbar.driveKindRamdisk",
+        };
+        return t(keys[drive?.kind] || "toolbar.driveKindUnknown");
+    }
+
+    renderDriveButton(drive) {
+        if (!this.driveBtn) return;
+        this.driveBtn.innerHTML = `<span class="drive-icon">${this.driveIcon(drive)}</span><span class="drive-root">${escapeHtml(drive?.root || "")}</span>`;
+    }
+
+    driveSpaceText(drive) {
+        if (!(drive?.totalBytes > 0) || drive.freeBytes == null) return "";
+        return t("toolbar.driveSpace", {
+            free: formatSize(drive.freeBytes),
+            used: formatSize(Math.max(0, drive.totalBytes - drive.freeBytes)),
+            total: formatSize(drive.totalBytes),
+        });
+    }
+
+    // Drive letter bar right of the dropdown: icon + letter (C:) for every
+    // present drive; the current drive is highlighted. Rebuilt by
+    // updateDriveOptions (also on dynamic drive-list refreshes); focus on
+    // a letter button is restored after the rebuild.
+    renderDriveBar(drives) {
+        if (!this.driveBar) return;
+        const focusedRoot = this.driveBar.contains(document.activeElement)
+            ? document.activeElement?.dataset?.root
+            : null;
+        this.driveBar.innerHTML = drives
+            .map((drive) => {
+                const active = drive.root === this.driveActiveRoot;
+                const letter = String(drive.root || "").replace(/[\\/]+$/, "");
+                const space = this.driveSpaceText(drive);
+                const title = `${drive.label} · ${this.driveKindLabel(drive)}${space ? ` · ${space}` : ""}`;
+                return `<button type="button" class="drive-letter${active ? " active" : ""}" tabindex="-1" data-root="${escapeHtml(drive.root)}" aria-pressed="${active}" title="${escapeHtml(title)}"><span class="drive-icon">${this.driveIcon(drive)}</span><span class="drive-letter-text">${escapeHtml(letter)}</span></button>`;
+            })
+            .join("");
+        const activeButton = this.driveBar.querySelector(".drive-letter.active");
+        if (focusedRoot) {
+            const button = Array.from(this.driveBar.querySelectorAll("[data-root]"))
+                .find((entry) => entry.dataset.root === focusedRoot);
+            button?.focus({ preventScroll: true });
+            button?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        } else if (activeButton) {
+            const barRect = this.driveBar.getBoundingClientRect();
+            const buttonRect = activeButton.getBoundingClientRect();
+            if (buttonRect.left < barRect.left || buttonRect.right > barRect.right) {
+                activeButton.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
+        }
+    }
+
+    // Free/used space of the selected drive in the path row (bar + text).
+    // Hidden for remote/archive panes and drives without space data
+    // (e.g. an empty CD drive or a disconnected network drive).
+    updateDriveStorage(drive) {
+        if (!this.driveStorage) return;
+        const total = Number(drive?.totalBytes) || 0;
+        const free = drive?.freeBytes == null ? null : Number(drive.freeBytes);
+        const show = this.mode === "local" && Boolean(drive) && free !== null && total > 0;
+        this.driveStorage.hidden = !show;
+        if (!show) {
+            if (this.driveStorageText) this.driveStorageText.textContent = "";
+            if (this.driveStorageFill) this.driveStorageFill.style.width = "0";
+            return;
+        }
+        const used = Math.max(0, total - free);
+        const text = t("toolbar.driveSpace", {
+            free: formatSize(free),
+            used: formatSize(used),
+            total: formatSize(total),
+        });
+        if (this.driveStorageText) this.driveStorageText.textContent = text;
+        if (this.driveStorageFill) {
+            this.driveStorageFill.style.width = `${Math.min(100, Math.max(0, (used / total) * 100))}%`;
+        }
+        this.driveStorage.title = `${drive.label} · ${this.driveKindLabel(drive)} · ${text}`;
+        if (this.driveBtn) this.driveBtn.title = this.driveStorage.title;
+    }
+
     focusDriveRow(index) {
         const rows = this.driveRows();
         if (!rows.length) return;
@@ -1323,6 +1432,9 @@ export class Pane {
             this.driveRows().forEach((row) => row.classList.remove("highlighted"));
             return;
         }
+        // Re-read the drive list (throttled in the app) so drives that were
+        // connected/removed since startup appear correctly.
+        this.app.refreshDrives?.();
         const rows = this.driveRows();
         const activeIndex = rows.findIndex((row) => row.dataset.root === this.driveActiveRoot);
         this.driveHighlight = activeIndex >= 0 ? activeIndex : 0;
@@ -1334,10 +1446,12 @@ export class Pane {
 
     selectDrive(root) {
         if (!root) return;
-        // Closed display always shows only the short root (C:\); the full
+        // Closed display always shows icon + short root (C:\); the full
         // label is visible in the open list (and in the tooltip).
-        if (this.driveBtn) this.driveBtn.textContent = root;
+        const drive = (this.app.drives || []).find((entry) => entry.root === root);
+        this.renderDriveButton(drive || { root });
         this.driveActiveRoot = root;
+        this.updateDriveStorage(drive);
         this.setDriveOpen(false);
         this.app.changeDrive(this, root);
     }
@@ -1350,14 +1464,19 @@ export class Pane {
         const current = String(this.localPath || "");
         const match = drives.find((drive) => current.toLowerCase().startsWith(drive.root.toLowerCase()));
         this.driveActiveRoot = match?.root || drives[0]?.root || "";
-        // Closed: short root only (C:\). Open list: full label (C:\ (System)).
-        this.driveBtn.textContent = this.driveActiveRoot;
+        // Closed: icon + short root only (C:\). Open list: full label
+        // (C:\ (System)) with the type icon of every drive.
+        this.renderDriveButton(match || drives[0]);
         this.driveBtn.title = match?.label || "";
         this.driveBtn.disabled = this.mode !== "local" || drives.length === 0;
+        this.updateDriveStorage(match);
+        this.renderDriveBar(drives);
         this.driveMenu.innerHTML = drives
             .map((drive) => {
                 const active = drive.root === this.driveActiveRoot;
-                return `<div class="drive-option${active ? " active" : ""}" role="option" aria-selected="${active}" tabindex="-1" data-root="${escapeHtml(drive.root)}"><span class="drive-check">${active ? "✓" : ""}</span><span class="drive-label">${escapeHtml(drive.label)}</span></div>`;
+                const spaceText = this.driveSpaceText(drive);
+                const space = spaceText ? ` · ${spaceText}` : "";
+                return `<div class="drive-option${active ? " active" : ""}" role="option" aria-selected="${active}" tabindex="-1" data-root="${escapeHtml(drive.root)}" title="${escapeHtml(`${drive.label} · ${this.driveKindLabel(drive)}${space}`)}"><span class="drive-check">${active ? "✓" : ""}</span><span class="drive-icon">${this.driveIcon(drive)}</span><span class="drive-label">${escapeHtml(drive.label)}</span></div>`;
             })
             .join("");
         this.driveMenu.classList.toggle("hidden", !wasOpen);

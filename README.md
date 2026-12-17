@@ -27,11 +27,19 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
   direction are global and remembered across folders and restarts.
 - Drive selector with follow rule: if the other panel already shows the
   selected drive, its current folder is adopted; otherwise the last folder used
-  on that drive is restored. Closed, the selector shows only the short root
-  (`C:\`); the open list shows the full label (`C:\ (System)`). The display
-  stays in sync on every navigation.
-- Path field with direct entry, folder picker, parent button (Backspace/↑) and
-  refresh (Ctrl+R).
+  on that drive is restored. Every drive carries a type icon (hard disk,
+  removable/USB, network, CD/DVD, RAM disk) in the selector and the open
+  list; closed, the selector shows icon + short root (`C:\`), the open list
+  shows the full label (`C:\ (System)`), and a drive letter bar right of the
+  dropdown shows icon + letter (`C:`) for every present drive (click to
+  switch; the current drive is highlighted). The display stays in sync on
+  every navigation, and the drive list refreshes dynamically when drives are
+  connected or removed.
+- Path bar on its own row under the drive selector: editable path field
+  plus the selected drive's free/used space (e.g. “Free: 42.1 GB · Used:
+  188.9 GB of 231.0 GB”) with a usage bar, updated on drive changes and
+  file operations.
+- Folder picker, parent button (Backspace/↑) and refresh (Ctrl+R).
 - When leaving a folder, the cursor returns to the folder you came from.
 - Hidden files are shown by default and can be toggled.
 - Swap panes and refresh both panes from the **View** menu.
@@ -57,7 +65,9 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
   internal-error popup).
 - Right-click (or the Menu key in an empty folder) on a free field opens
   the folder context menu: Paste (enabled when the clipboard holds files),
-  New folder, New file (name prompt, creates the empty file in place),
+  New folder, New file (name prompt; the untouched default name is
+  auto-numbered on collisions - `new_file1.txt`, `new_file2.txt`, ... - so
+  nothing is ever overwritten),
   hidden-files toggle, Refresh, and Properties of the current
   folder last. **Ctrl+C** copies the selected entries to the Windows file
   clipboard, and **Ctrl+V** or **Ctrl+Insert** pastes the clipboard file list into the active
@@ -99,6 +109,11 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
 
 - Opens text-like files in a plain editor. On Windows, Notepad is preferred.
 - `.bat`, `.cmd`, `.exe`, `.com`, and `.lnk` are **never** executed by F4.
+- The edited file is watched: as soon as the editor saves - or the window
+  regains focus after editing in an external program - the pane listing
+  (size, modified date) and an open preview of that file update
+  automatically. Returning to the window also re-reads the active folder
+  when its content changed. No manual refresh needed; the selection stays.
 - Remote files are downloaded to a temporary file, watched for changes, and
   uploaded back automatically.
 
@@ -275,17 +290,17 @@ Release builds produce:
 
 - `MkCommander.exe` – standalone executable (WebView2 runtime required, which
   is present on current Windows 10/11 systems).
-- `MkCommander_3.7.14_x64-setup.exe` – NSIS installer.
-- `MkCommander_3.7.14_x64_en-US.msi` – MSI installer.
-- `MkCommander_3.7.14.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
+- `MkCommander_3.7.15_x64-setup.exe` – NSIS installer.
+- `MkCommander_3.7.15_x64_en-US.msi` – MSI installer.
+- `MkCommander_3.7.15.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
   Store format; identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`), created from the release EXE
   via `scripts/build-msix.ps1` (not part of `npm run build`).
 
-Current version: **3.7.14** (SemVer in Cargo/npm/Tauri, shown in the window
-title bar as `MkCommander v3.7.14`).
+Current version: **3.7.15** (SemVer in Cargo/npm/Tauri, shown in the window
+title bar as `MkCommander v3.7.15`).
 Versioning rule: versions are only bumped on explicit instruction — then
-the patch version increments by 1 (3.7.14 → 3.7.15 → …); see `CHANGELOG.md`.
+the patch version increments by 1 (3.7.15 → 3.7.16 → …); see `CHANGELOG.md`.
 
 Build outputs live under `src-tauri/target/release/` and
 `src-tauri/target/release/bundle/`.
