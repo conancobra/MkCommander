@@ -87,6 +87,22 @@ button.danger:focus-visible {
     outline-offset: 1px;
 }
 
+/* Positive/confirming action (Copy, Move, Connect, Find ...). */
+button.success {
+    background: #3f8a4c;
+    color: #fff;
+    border-color: #245a2e;
+}
+
+button.success:hover {
+    background: #4a9e58;
+}
+
+button.success:focus-visible {
+    outline: 2px solid #b9e8c0;
+    outline-offset: 1px;
+}
+
 button:disabled {
     opacity: 0.45;
     cursor: default;
@@ -1172,9 +1188,14 @@ body.dialog-dragging dialog.dragging {
     flex: 1;
 }
 
-/* Sichtbare Tastaturauswahl zwischen den Dialog-Buttons (Pfeiltasten/Tab). */
-.dialog-buttons button:focus-visible {
-    outline: 2px solid var(--accent);
+/* Sichtbare Tastaturauswahl in Dialogen (Pfeiltasten/Tab): a light yellow
+   frame shows which element currently has the focus. */
+.dialog-buttons button:focus-visible,
+.dialog-body input:focus-visible,
+.dialog-body select:focus-visible,
+.dialog-body textarea:focus-visible,
+.dialog-body [tabindex]:focus-visible {
+    outline: 2px solid #ffe58a;
     outline-offset: 1px;
 }
 

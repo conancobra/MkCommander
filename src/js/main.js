@@ -67,7 +67,7 @@ class MkCommander {
 
     async start() {
         // Window title bar shows the program name plus the current version.
-        appWindow.setTitle("MkCommander v3.7.15").catch(() => {});
+        appWindow.setTitle("MkCommander v3.7.17").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";
@@ -224,6 +224,23 @@ class MkCommander {
         });
     }
 
+    // Alt+F4: confirm before quitting (the quit button is red).
+    async requestQuit() {
+        const confirmed = await showConfirm(
+            t("quit.title"),
+            t("quit.message"),
+            { okLabel: t("quit.confirm"), danger: true },
+        );
+        if (!confirmed) return;
+        try {
+            // Triggers the CloseRequested handler (window geometry is
+            // persisted there) before the window closes.
+            await appWindow.close();
+        } catch (error) {
+            this.reportError(t("quit.failed"), error);
+        }
+    }
+
     switchPane() {
         const target = this.activePane === this.leftPane ? this.rightPane : this.leftPane;
         this.setActivePane(target);
@@ -369,6 +386,12 @@ class MkCommander {
                 toggleTerminal(this);
                 return;
             }
+            // Alt+F4 quits with confirmation; plain F4 keeps editing.
+            if (event.altKey && event.key === "F4") {
+                event.preventDefault();
+                this.requestQuit();
+                return;
+            }
             if (typing) return;
 
             const pane = this.activePane;
@@ -494,7 +517,9 @@ class MkCommander {
                 pane.refresh();
             } else if (ctrl && event.key.toLowerCase() === "v") {
                 this.pasteFromClipboard();
-            } else if (ctrl && event.key === "Insert") {
+            } else if ((ctrl && event.key === "Insert") || (event.shiftKey && event.key === "Insert")) {
+                // Shift+Insert is the classic console-style paste in addition
+                // to Ctrl+V / Ctrl+Insert.
                 this.pasteFromClipboard();
             } else if (ctrl && event.key.toLowerCase() === "c") {
                 this.copySelectionToClipboard();
@@ -1316,7 +1341,7 @@ class MkCommander {
                     move ? t("copy.archiveMoveTitle") : t("copy.archiveCopyTitle"),
                     t("copy.extractConfirm", { count: entries.length, destination: target.localPath }),
                     entries.map((entry) => entry.name),
-                    { okLabel: move ? t("copy.move") : t("copy.copy") },
+                    { okLabel: move ? t("copy.move") : t("copy.copy"), success: true, focusOk: true },
                 );
                 if (!confirmed) return;
                 await this.extractArchiveEntries(source, target.localPath, entries, move ? t("copy.moving") : t("copy.copying"));
@@ -1325,7 +1350,7 @@ class MkCommander {
                     move ? t("copy.moveToRemoteTitle") : t("copy.uploadTitle"),
                     t("copy.uploadConfirm", { count: entries.length, verb: move ? t("copy.movedVerb") : t("copy.uploadedVerb"), destination: target.displayPath(), note: move ? t("copy.uploadNote") : "" }),
                     entries.map((entry) => entry.name),
-                    { okLabel: move ? t("copy.move") : t("copy.uploadTitle") },
+                    { okLabel: move ? t("copy.move") : t("copy.uploadTitle"), success: true, focusOk: true },
                 );
                 if (!confirmed) return;
                 const conflicts = [];
@@ -1369,7 +1394,7 @@ class MkCommander {
                     move ? t("copy.moveFromRemoteTitle") : t("copy.downloadTitle"),
                     t("copy.downloadConfirm", { count: entries.length, verb: move ? t("copy.movedVerb") : t("copy.downloadedVerb"), destination: target.localPath, note: move ? t("copy.downloadNote") : "" }),
                     entries.map((entry) => entry.name),
-                    { okLabel: move ? t("copy.move") : t("copy.downloadTitle"), danger: move },
+                    { okLabel: move ? t("copy.move") : t("copy.downloadTitle"), danger: move, success: !move, focusOk: true },
                 );
                 if (!confirmed) return;
                 const conflicts = [];
@@ -1407,7 +1432,7 @@ class MkCommander {
                     move ? t("copy.move") : t("copy.copy"),
                     t("copy.localConfirm", { count: entries.length, verb: move ? t("copy.movedVerb") : t("copy.copiedVerb"), destination: target.localPath }),
                     entries.map((entry) => entry.name),
-                    { okLabel: move ? t("copy.move") : t("copy.copy") },
+                    { okLabel: move ? t("copy.move") : t("copy.copy"), success: true, focusOk: true },
                 );
                 if (!confirmed) return;
                 const conflictSources = await invoke("transfer_conflicts", {
@@ -1529,7 +1554,7 @@ class MkCommander {
                     t("delete.remoteTitle"),
                     t("delete.remoteMessage", { count: entries.length }),
                     entries.map((entry) => entry.name),
-                    { danger: true, okLabel: t("delete.permanently") },
+                    { danger: true, okLabel: t("delete.permanently"), focusOk: true },
                 );
                 if (!confirmed) return;
                 this.showProgress(t("delete.deletingRemote"), t("delete.deleting"));
@@ -1542,7 +1567,7 @@ class MkCommander {
                     t("delete.itemsTitle"),
                     t("delete.recycleMessage", { count: entries.length }),
                     entries.map((entry) => entry.name),
-                    { danger: true, okLabel: t("common.delete") },
+                    { danger: true, okLabel: t("common.delete"), focusOk: true },
                 );
                 if (!confirmed) return;
                 const count = await invoke("delete_to_trash", { paths: entries.map((entry) => entry.path) });
@@ -1592,7 +1617,12 @@ class MkCommander {
             this.setStatus(t("delete.archiveReadonly"));
             return;
         }
-        const name = await promptText(t("rename.title"), t("rename.newNameLabel"), entry.name);
+        const name = await promptText(t("rename.title"), t("rename.newNameLabel"), entry.name, {
+            // Only the name (not the extension) is preselected; the
+            // confirm button is the red destructive-style action.
+            selectStem: !entry.directory,
+            danger: true,
+        });
         if (name === null) return;
         const trimmed = name.trim();
         if (!trimmed || trimmed === entry.name) return;
@@ -1676,7 +1706,7 @@ class MkCommander {
             body,
             width: "760px",
             buttons: [
-                { label: t("find.findButton"), value: "find", primary: true, keepOpen: true },
+                { label: t("find.findButton"), value: "find", primary: true, keepOpen: true, success: true },
                 { label: t("find.stopButton"), value: "stop", secondary: true, keepOpen: true },
                 { label: t("common.close"), value: "close", cancel: true },
             ],
@@ -1793,7 +1823,7 @@ class MkCommander {
             body,
             width: "720px",
             buttons: [
-                { label: t("multirename.renameButton"), value: "apply", primary: true, keepOpen: true },
+                { label: t("multirename.renameButton"), value: "apply", danger: true, keepOpen: true },
                 { label: t("common.cancel"), value: "cancel", cancel: true },
             ],
             onMount: (dialog, close) => {
@@ -1866,7 +1896,24 @@ class MkCommander {
             return;
         }
         try {
-            const suggested = `${basename(pane.localPath) || t("zip.defaultBaseName")}.zip`;
+            // Suggested archive name: one selected folder keeps its name,
+            // one selected file drops its extension (Murat.txt -> Murat.zip);
+            // several entries (whole folder content) use the containing
+            // folder's name.
+            const entries = pane.selectedEntries();
+            let base;
+            if (entries.length === 1) {
+                const entry = entries[0];
+                if (entry.directory) {
+                    base = entry.name;
+                } else {
+                    const dot = entry.name.lastIndexOf(".");
+                    base = dot > 0 ? entry.name.slice(0, dot) : entry.name;
+                }
+            } else {
+                base = basename(pane.localPath) || t("zip.defaultBaseName");
+            }
+            const suggested = `${base}.zip`;
             const output = await invoke("save_file", {
                 title: t("zip.createTitle"),
                 fileName: suggested,
@@ -1902,7 +1949,9 @@ class MkCommander {
             if (!destination) {
                 destination = await invoke("pick_folder", {
                     title: t("extract.chooseDestination"),
-                    defaultPath: this.settings.directories.left || null,
+                    // Prefer the opposite half's local directory; only
+                    // fall back to the saved left directory without one.
+                    defaultPath: other.localPath || this.settings.directories.left || null,
                 });
             }
             if (!destination) return;
@@ -1926,7 +1975,9 @@ class MkCommander {
             const other = this.otherPane(pane);
             const destination = await invoke("pick_folder", {
                 title: t("extract.chooseDestination"),
-                defaultPath: other.mode === "local" ? other.localPath : pane.localPath,
+                // The Explorer folder dialog starts in the opposite half's
+                // path when it shows a local directory.
+                defaultPath: other.mode === "local" ? other.localPath : (pane.localPath || this.settings.directories.left || null),
             });
             if (!destination) return;
             this.showProgress(t("extract.extractingZip"), t("copy.extractingShort"));
@@ -2122,7 +2173,7 @@ class MkCommander {
                 { label: t("sync.selectAll"), value: "all", secondary: true, keepOpen: true, mnemonic: "a" },
                 { label: t("sync.selectNone"), value: "none", secondary: true, keepOpen: true, mnemonic: "n" },
                 { spacer: true },
-                { label: t("sync.synchronize"), value: "sync", primary: true, keepOpen: true, mnemonic: "s" },
+                { label: t("sync.synchronize"), value: "sync", danger: true, keepOpen: true, mnemonic: "s" },
                 { label: t("common.close"), value: "close", cancel: true },
             ],
             onMount: (dialog, close) => {
@@ -2135,6 +2186,21 @@ class MkCommander {
                 const compareContent = dialog.querySelector("#sync-content");
 
                 const update = () => {
+                    // The table body is rebuilt below. Remember which row
+                    // control has the focus so it can be restored afterwards
+                    // - otherwise a direction change via ArrowLeft/Right
+                    // destroys the focused <select>, focus falls to <body>
+                    // and Tab stops working in the dialog.
+                    const active = document.activeElement;
+                    const focusedRow = active instanceof Element && tbody.contains(active)
+                        ? active.closest("tr[data-index]")
+                        : null;
+                    const focusedIndex = focusedRow?.dataset.index ?? null;
+                    const focusedSelector = focusedRow
+                        ? (active.classList.contains("sync-select") ? ".sync-select"
+                            : active.classList.contains("sync-row-direction") ? ".sync-row-direction" : null)
+                        : null;
+
                     const direction = directionSelect.value;
                     for (const row of rows) {
                         row.direction = direction;
@@ -2147,6 +2213,16 @@ class MkCommander {
                             return this.syncRowHtml(row, rows.indexOf(row), "local", true);
                         })
                         .join("");
+
+                    if (focusedSelector && focusedIndex !== null) {
+                        const restored = tbody.querySelector(`tr[data-index="${focusedIndex}"] ${focusedSelector}`);
+                        if (restored) {
+                            restored.focus({ preventScroll: true });
+                            restored.scrollIntoView({ block: "nearest" });
+                        } else {
+                            directionSelect.focus();
+                        }
+                    }
                     const visible = rows.filter((row) => (subdirs.checked || !row.relative.includes("/")) && (emptyDirs.checked || !row.directory));
                     const differences = visible.filter((row) => row.state !== "Identical").length;
                     const selected = visible.filter((row) => row.available && row.selected).length;
@@ -2211,6 +2287,17 @@ class MkCommander {
                         row.selected = false;
                     });
                     update();
+                });
+                // A long table would need many Tab presses to reach the
+                // footer: ArrowRight inside the table jumps straight to the
+                // Synchronize button (and keeps it scrolled into view).
+                const syncButton = dialog.querySelector('[data-value="sync"]');
+                tbody.addEventListener("keydown", (event) => {
+                    if (event.key !== "ArrowRight" || event.ctrlKey || event.altKey || event.metaKey) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    syncButton?.focus({ preventScroll: true });
+                    syncButton?.scrollIntoView({ block: "nearest" });
                 });
                 dialog.querySelector('[data-value="sync"]').addEventListener("click", async () => {
                     const selected = rows.filter(
@@ -2407,7 +2494,7 @@ class MkCommander {
                 { label: t("sync.selectAll"), value: "all", secondary: true, keepOpen: true, mnemonic: "a" },
                 { label: t("sync.selectNone"), value: "none", secondary: true, keepOpen: true, mnemonic: "n" },
                 { spacer: true },
-                { label: t("sync.synchronize"), value: "sync", primary: true, keepOpen: true, mnemonic: "s" },
+                { label: t("sync.synchronize"), value: "sync", danger: true, keepOpen: true, mnemonic: "s" },
                 { label: t("common.close"), value: "close", cancel: true },
             ],
             onMount: (dialog, close) => {
@@ -2522,11 +2609,11 @@ class MkCommander {
             width: "480px",
             body: `
                 <p class="dialog-message">${t("connect.selectProfileHint")}</p>
-                <ul class="profile-list" tabindex="0" autofocus>
+                <ul class="profile-list" tabindex="0">
                     ${profiles.map((profile, index) => `<li data-index="${index}" class="${index === selectedIndex ? "selected" : ""}"><span class="profile-list-name">${escapeHtml(profile.name)}</span><span class="profile-list-target">${escapeHtml(profile.protocol)} ${escapeHtml(profile.host)}${profile.port ? `:${escapeHtml(profile.port)}` : ""}</span></li>`).join("")}
                 </ul>`,
             buttons: [
-                { label: t("connect.connectButton"), value: "connect", primary: true, mnemonic: "c" },
+                { label: t("connect.connectButton"), value: "connect", primary: true, mnemonic: "c", success: true, autofocus: true },
                 { label: t("common.cancel"), value: "cancel", cancel: true },
             ],
             onMount: (dialog) => {
@@ -2603,7 +2690,7 @@ class MkCommander {
             body,
             width: "620px",
             buttons: [
-                { label: t("connect.connectButton"), value: "connect", primary: true, keepOpen: true, mnemonic: "c" },
+                { label: t("connect.connectButton"), value: "connect", primary: true, keepOpen: true, mnemonic: "c", success: true, autofocus: true },
                 { label: t("common.cancel"), value: "cancel", cancel: true, mnemonic: "a" },
             ],
             onMount: (dialog, close) => {
@@ -2673,7 +2760,6 @@ class MkCommander {
                     close();
                     await this.connectRemote(config);
                 });
-                setTimeout(() => fields.host.focus(), 0);
             },
         });
     }

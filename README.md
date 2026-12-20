@@ -70,7 +70,7 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
   nothing is ever overwritten),
   hidden-files toggle, Refresh, and Properties of the current
   folder last. **Ctrl+C** copies the selected entries to the Windows file
-  clipboard, and **Ctrl+V** or **Ctrl+Insert** pastes the clipboard file list into the active
+  clipboard, and **Ctrl+V**, **Ctrl+Insert** or **Shift+Insert** pastes the clipboard file list into the active
   local folder — copying it, or moving it (deleting the sources) when it was cut.
   Name collisions never ask to overwrite: a duplicate gets the next free
   numbered name automatically (`Murat - 1`, `Murat - 2`, …; files keep their
@@ -125,7 +125,11 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
 - Safe extraction with Zip-Slip, absolute-path, drive-path and `..` checks.
 - Extract selected entries, extract a whole ZIP from a local panel, or create a
   ZIP archive from the selection (local files only). Existing files are not
-  overwritten silently.
+  overwritten silently. The ZIP save dialog suggests a name derived from the
+  selection: a folder keeps its name (`Murat` → `Murat.zip`), a file drops its
+  extension (`Murat.txt` → `Murat.zip`), and several entries (whole folder
+  content) use the containing folder's name. Extraction dialogs start in the
+  opposite panel's directory.
 - Nested archives can be opened through a temporary extraction.
 
 ### FTP / FTPS / SFTP
@@ -257,6 +261,7 @@ connections; use IPv4 in that case.
 | F2 | Rename |
 | F3 | Preview / close preview |
 | F4 | Edit text file |
+| Alt+F4 | Quit MkCommander (confirmation dialog) |
 | F5 | Copy to other panel |
 | F6 | Move to other panel |
 | F7 | New folder |
@@ -290,17 +295,17 @@ Release builds produce:
 
 - `MkCommander.exe` – standalone executable (WebView2 runtime required, which
   is present on current Windows 10/11 systems).
-- `MkCommander_3.7.15_x64-setup.exe` – NSIS installer.
-- `MkCommander_3.7.15_x64_en-US.msi` – MSI installer.
-- `MkCommander_3.7.15.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
+- `MkCommander_3.7.17_x64-setup.exe` – NSIS installer.
+- `MkCommander_3.7.17_x64_en-US.msi` – MSI installer.
+- `MkCommander_3.7.17.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
   Store format; identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`), created from the release EXE
   via `scripts/build-msix.ps1` (not part of `npm run build`).
 
-Current version: **3.7.15** (SemVer in Cargo/npm/Tauri, shown in the window
-title bar as `MkCommander v3.7.15`).
+Current version: **3.7.17** (SemVer in Cargo/npm/Tauri, shown in the window
+title bar as `MkCommander v3.7.17`).
 Versioning rule: versions are only bumped on explicit instruction — then
-the patch version increments by 1 (3.7.15 → 3.7.16 → …); see `CHANGELOG.md`.
+the patch version increments by 1 (3.7.17 → 3.7.18 → …); see `CHANGELOG.md`.
 
 Build outputs live under `src-tauri/target/release/` and
 `src-tauri/target/release/bundle/`.

@@ -231,8 +231,9 @@ function buttonHtml(button, mnemonic) {
     const classes = [];
     if (button.primary) classes.push("primary");
     if (button.secondary) classes.push("secondary");
+    if (button.success) classes.push("success");
     if (button.danger) classes.push("danger");
-    return `<button type="button" data-value="${escapeHtml(button.value ?? button.label)}" data-keep-open="${button.keepOpen ? "true" : "false"}" data-mnemonic="${escapeHtml(mnemonic || "")}" class="${classes.join(" ")}">${labelledHtml(button.label, mnemonic || null)}</button>`;
+    return `<button type="button"${button.autofocus ? " autofocus" : ""} data-value="${escapeHtml(button.value ?? button.label)}" data-keep-open="${button.keepOpen ? "true" : "false"}" data-mnemonic="${escapeHtml(mnemonic || "")}" class="${classes.join(" ")}">${labelledHtml(button.label, mnemonic || null)}</button>`;
 }
 
 /**
@@ -302,9 +303,15 @@ export function openModal({
         });
 
         // Letztes fokussiertes Element merken, damit der Fokus nach einem
-        // gestapelten Dialog genau dorthin zurückkehrt.
+        // gestapelten Dialog genau dorthin zurückkehrt - und den Fokus im
+        // scrollbaren Dialog-Body immer sichtbar halten, damit der
+        // Scrollbalken jeder Fokusbewegung folgt.
         dialog.addEventListener("focusin", (event) => {
             dialog.__lastFocused = event.target;
+            const target = event.target;
+            if (target instanceof HTMLElement && target.closest(".dialog-body")) {
+                target.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
         }, { signal: controller.signal });
 
         dialog.addEventListener(
@@ -524,6 +531,10 @@ export function showListConfirm(title, message, items, options = {}) {
                 value: true,
                 primary: !options.danger,
                 danger: Boolean(options.danger),
+                success: Boolean(options.success),
+                // Explicit start focus on the primary action (e.g. Delete,
+                // Copy/Move) instead of the first (Cancel) button.
+                autofocus: Boolean(options.focusOk),
             },
         ],
         width: options.width || "480px",
@@ -564,14 +575,26 @@ export function promptText(title, label, value = "", options = {}) {
         body: `<label for="prompt-input">${escapeHtml(label)}</label><input id="prompt-input" type="${options.password ? "password" : "text"}" spellcheck="false" value="${escapeHtml(value)}" />`,
         buttons: [
             { label: "Cancel", value: null, cancel: true },
-            { label: options.okLabel || t("common.ok"), value: "ok", primary: true },
+            {
+                label: options.okLabel || t("common.ok"),
+                value: "ok",
+                primary: !options.danger,
+                danger: Boolean(options.danger),
+            },
         ],
         onMount(dialog) {
             const input = dialog.querySelector("#prompt-input");
             inputRef = input;
             setTimeout(() => {
                 input.focus();
-                input.select();
+                if (options.selectStem) {
+                    // Rename: preselect only the file name, not the
+                    // extension, so typing keeps the extension.
+                    const dot = value.lastIndexOf(".");
+                    input.setSelectionRange(0, dot > 0 ? dot : value.length);
+                } else {
+                    input.select();
+                }
             }, 0);
             input.addEventListener("keydown", (event) => {
                 if (event.key === "Enter") {

@@ -1,4 +1,4 @@
-# MkCommander 3.7.15 – Final report
+# MkCommander 3.7.17 – Final report
 
 Status: complete. MkCommander is a native Rust + Tauri 2 rewrite of the JavaFX
 application CsCommander. The UI is plain HTML/CSS/ES modules in `src/`; all
@@ -11,11 +11,11 @@ Date: 17 December 2026
 `npm run build` produces:
 
 - `src-tauri/target/release/mkcommander.exe` – standalone executable.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.15_x64-setup.exe` –
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.17_x64-setup.exe` –
   NSIS installer.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.15_x64_en-US.msi` –
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.17_x64_en-US.msi` –
   MSI installer.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.15.0_x64.msix` (+
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.17.0_x64.msix` (+
   `.msixupload`) via `scripts/build-msix.ps1` – Microsoft Store package
   (identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`).
@@ -27,7 +27,7 @@ automatically before `dev`/`build`) and is not tracked by Git.
 
 - `cargo check --manifest-path src-tauri\Cargo.toml`: no errors.
 - `cargo test --manifest-path src-tauri\Cargo.toml`: 53 passed, 0 failed.
-- `npm run build` (17 December 2026): succeeded; EXE, NSIS installer
+- `npm run build` (20 December 2026): succeeded; EXE, NSIS installer
   (2.85 MiB), and MSI installer (3.71 MiB) were produced; the MSIX package
   (`.msix` + `.msixupload`) was created with `scripts/build-msix.ps1`.
 - Manual smoke test: start, panel switching, F3 preview on/off, F4 on a `.bat`,
@@ -68,7 +68,7 @@ automatically before `dev`/`build`) and is not tracked by Git.
   pane (command dropdown, URL field, context-aware options dropdown).
 - FTP connects into the currently active pane; the hidden-files toggle is
   synced across button and both panes and persisted across restarts.
-- See `CHANGELOG.md` for the version history (current: 3.7.15).
+- See `CHANGELOG.md` for the version history (current: 3.7.17).
 
 ## Recent fixes
 
@@ -93,6 +93,17 @@ automatically before `dev`/`build`) and is not tracked by Git.
 - **Drive bar & path row:** per-type drive icons, a clickable drive letter
   bar right of the dropdown, the path on its own row underneath, free/used
   space with usage bar, and a dynamically refreshing drive list.
+- **Dialog polish:** context-appropriate start focus (Delete, Copy/Move,
+  Connect), green confirm buttons for copy/move/connect/find, red action
+  buttons for rename/synchronize, filename-only preselection on rename,
+  and a light yellow Tab focus frame.
+- **Pack/extract:** the ZIP save dialog suggests a name from the selection
+  and extraction dialogs start in the opposite panel's directory.
+- **Alt+F4 quit:** confirmation dialog with a red Quit button that really
+  closes the app (window close permission granted; errors are shown
+  instead of being swallowed); F4 alone still edits.
+- **Synchronize dialog:** ArrowRight jumps to the Synchronize button and
+  the focused row control survives table rebuilds.
 - **FTP over IPv6:** EPSV is used on IPv6 control connections and classic PASV
   on IPv4, fixing `425 You cannot use PASV on IPv6 connections`.
 - **Remote listings:** MLSD is parsed per RFC 3659 and LIST is used as a

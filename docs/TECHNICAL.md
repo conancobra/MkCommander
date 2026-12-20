@@ -1,17 +1,17 @@
 # MkCommander – Technical documentation
 
-This document describes the implementation of MkCommander 3.7.15, the Rust +
+This document describes the implementation of MkCommander 3.7.17, the Rust +
 Tauri 2 rewrite of the JavaFX application CsCommander. It covers architecture,
 module responsibilities, data flow, security decisions, build and packaging,
 and known limitations.
 
-Last updated: 17 December 2026.
+Last updated: 20 December 2026.
 
-Versioning: plain SemVer `X.Y.Z` (currently **3.7.15**); versions are only
+Versioning: plain SemVer `X.Y.Z` (currently **3.7.17**); versions are only
 bumped on explicit instruction — then the patch component increments
-by 1 (3.7.15 → 3.7.16 …), and the
+by 1 (3.7.17 → 3.7.18 …), and the
 displayed form equals the stored form. The window title
-bar shows program name plus stored form (`MkCommander v3.7.15`, from
+bar shows program name plus stored form (`MkCommander v3.7.17`, from
 `tauri.conf.json` and reinforced via `setTitle` in `main.js`).
 `node scripts/check-version.mjs` verifies that all version locations
 (Cargo, Tauri config/title, npm + lockfiles, About text, installer names
@@ -352,7 +352,8 @@ Thin wrapper over `window.__TAURI__.core.invoke`.
 
 - App bootstrap: settings, drives, initial panes, event listeners.
 - Global keyboard handling (Tab, F2–F8, Delete, Alt+F7, Ctrl+F/A/M/R/D,
-  Alt+W, Alt+T for the active pane's terminal, Space, arrows,
+  Alt+W, Alt+T for the active pane's terminal, Alt+F4 to quit with a
+  confirmation dialog (plain F4 keeps editing), Space, arrows,
   PageUp/Down, Home/End, Escape, context menu).
   Ctrl+F opens the slim profile picker (`showProfilePicker`, saved
   profiles only, no auto-connect; the full Connect dialog from the
@@ -401,7 +402,8 @@ Thin wrapper over `window.__TAURI__.core.invoke`.
   same default-app offer, and images skip the shell print verb entirely
   (it triggers an internal-error popup in the Windows Photos print flow)
   and open in the default app instead. Ctrl+C copies the selection to
-  the file clipboard (`copySelectionToClipboard`); Ctrl+V/Ctrl+Insert
+  the file clipboard (`copySelectionToClipboard`); Ctrl+V/Ctrl+Insert/
+  Shift+Insert
   paste it back. Saved favorites
   also appear as direct-jump entries at the end of the File menu
   (rebuilt by `syncFavoritesMenu` in menubar.js on every menu open;
@@ -613,9 +615,9 @@ clone only needs `npm install`.
 
 - `src-tauri/target/release/mkcommander.exe` and the Tauri launcher
   `MkCommander.exe` app.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.15_x64-setup.exe`.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.15_x64_en-US.msi`.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.15.0_x64.msix` (and
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.17_x64-setup.exe`.
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.17_x64_en-US.msi`.
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.17.0_x64.msix` (and
   `.msixupload`) via `scripts/build-msix.ps1` — MSIX for the Microsoft
   Store with the Partner Center identity (`ConanCobra.MkCommander`,
   publisher `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`, package family

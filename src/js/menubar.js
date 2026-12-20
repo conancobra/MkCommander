@@ -31,6 +31,7 @@ const SHORTCUT_ROWS = [
     ["F2", "shortcut.rename"],
     ["F3", "shortcut.previewToggle"],
     ["F4", "shortcut.editText"],
+    ["Alt+F4", "shortcut.quit"],
     ["F5", "shortcut.copyPane"],
     ["F6", "shortcut.movePane"],
     ["F7", "shortcut.newFolder"],
@@ -72,7 +73,7 @@ function showAbout() {
     openModal({
         title: t("help.aboutTitle"),
         width: "min(560px, 92vw)",
-        body: t("help.aboutBody", { version: "3.7.15" }),
+        body: t("help.aboutBody", { version: "3.7.17" }),
         buttons: [{ label: "Close", value: true, primary: true, cancel: true }],
     });
 }

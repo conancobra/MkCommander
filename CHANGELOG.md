@@ -2,13 +2,38 @@
 
 ## Versioning rule
 
-Plain SemVer `X.Y.Z` (currently 3.7.15): versions are only bumped and
+Plain SemVer `X.Y.Z` (currently 3.7.17): versions are only bumped and
 released on explicit instruction — then the **patch** component increments
 by 1 (3.7.0 → 3.7.1 → 3.7.2 …); stored and displayed forms are identical.
 (Earlier entries 3.00–3.07 used a two-digit display scheme.) On each bump update
 `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package.json`
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
+
+## 3.7.17
+
+- **Alt+F4** now works reliably: it opens a confirmation dialog with a red
+  Quit button and actually closes the app (the window close permission was
+  missing), with a visible localized error instead of a silent no-op.
+  Plain F4 still edits the active file.
+- Synchronize dialog: ArrowRight inside the table jumps straight to the
+  Synchronize button, and the focused row control keeps its focus (and
+  stays scrolled into view) when the table is rebuilt after a direction
+  change - no more losing focus/Tab until the dialog is reopened.
+
+## 3.7.16
+
+- Dialog polish: the delete confirmation starts with focus on the
+  Delete button; rename preselects only the file name (extension kept)
+  and its confirm button is red; copy/move (F5/F6) confirmations focus
+  the green Copy/Move button; the Ctrl+F profile picker and the Connect
+  dialog focus the green Connect button; Find files has a green Search
+  button; Synchronize directories and Multi-rename use red action
+  buttons. Tab focus inside dialogs shows a light yellow frame.
+- Shift+Insert pastes the clipboard file list like Ctrl+V / Ctrl+Insert.
+- Pack ZIP suggests a name derived from the selection (folder name, file
+  stem, or the containing folder for whole contents); extraction dialogs
+  start in the opposite panel's directory.
 
 ## 3.7.15
 
