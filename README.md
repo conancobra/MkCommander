@@ -1,4 +1,4 @@
-# MkCommander
+﻿# MkCommander
 
 MkCommander is a native dual-pane file manager for Windows 10/11 (x64). It is a
 complete rewrite of the JavaFX project **CsCommander** as a Rust + Tauri 2
@@ -36,24 +36,24 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
   every navigation, and the drive list refreshes dynamically when drives are
   connected or removed.
 - Path bar on its own row under the drive selector: editable path field
-  plus the selected drive's free/used space (e.g. “Free: 42.1 GB · Used:
-  188.9 GB of 231.0 GB”) with a usage bar, updated on drive changes and
+  plus the selected drive's free/used space (e.g. â€œFree: 42.1 GB Â· Used:
+  188.9 GB of 231.0 GBâ€) with a usage bar, updated on drive changes and
   file operations.
-- Folder picker, parent button (Backspace/↑) and refresh (Ctrl+R).
+- Folder picker, parent button (Backspace/â†‘) and refresh (Ctrl+R).
 - When leaving a folder, the cursor returns to the folder you came from.
 - Hidden files are shown by default and can be toggled.
 - Swap panes and refresh both panes from the **View** menu.
 - Context menu (right-click or Menu key/Shift+F10), grouped with separators:
-  Open/Edit/Print/Add to favorites/View (Lister) –
-  Open with…/Copy path/Show in Explorer – Cut/Copy (to the Windows
-  clipboard as files)/Pack ZIP/Extract – Create shortcut/Delete/Rename/
-  Copy/Move to other pane – pane actions – and **Properties** (Windows
+  Open/Edit/Print/Add to favorites/View (Lister) â€“
+  Open withâ€¦/Copy path/Show in Explorer â€“ Cut/Copy (to the Windows
+  clipboard as files)/Pack ZIP/Extract â€“ Create shortcut/Delete/Rename/
+  Copy/Move to other pane â€“ pane actions â€“ and **Properties** (Windows
   dialog for local entries) always as the very last entry. Entries that do
   not apply (e.g. Print, Edit, or Lister view for folders; local-only
   actions in remote/archive panes) are hidden. Every entry has a unique
   underlined mnemonic letter (localized) that activates it directly from
   the keyboard. Favorites added here are managed and opened via
-  **Tools → Favorites…** or **Ctrl+Shift+F** (adding shows a status
+  **Tools â†’ Favoritesâ€¦** or **Ctrl+Shift+F** (adding shows a status
   confirmation with the total number of saved favorites); while favorites
   exist they also appear as direct-jump entries at the end of the **File**
   menu. Printing first shows a preview/confirmation dialog (text content
@@ -71,10 +71,10 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
   hidden-files toggle, Refresh, and Properties of the current
   folder last. **Ctrl+C** copies the selected entries to the Windows file
   clipboard, and **Ctrl+V**, **Ctrl+Insert** or **Shift+Insert** pastes the clipboard file list into the active
-  local folder — copying it, or moving it (deleting the sources) when it was cut.
+  local folder â€” copying it, or moving it (deleting the sources) when it was cut.
   Name collisions never ask to overwrite: a duplicate gets the next free
-  numbered name automatically (`Murat - 1`, `Murat - 2`, …; files keep their
-  extension, e.g. `Datei - 1.txt`) — also when pasting back into the same
+  numbered name automatically (`Murat - 1`, `Murat - 2`, â€¦; files keep their
+  extension, e.g. `Datei - 1.txt`) â€” also when pasting back into the same
   folder, for single items and selections alike.
 
 ### Preview (F3)
@@ -120,14 +120,14 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
 ### Archives
 
 - Browse ZIP, TAR, TAR.GZ, TAR.BZ2, GZ, and 7z archives in place (read-only).
-- Other formats (RAR, ISO, CAB, …) can be browsed and extracted through an
+- Other formats (RAR, ISO, CAB, â€¦) can be browsed and extracted through an
   installed 7-Zip or WinRAR command-line tool.
 - Safe extraction with Zip-Slip, absolute-path, drive-path and `..` checks.
 - Extract selected entries, extract a whole ZIP from a local panel, or create a
   ZIP archive from the selection (local files only). Existing files are not
   overwritten silently. The ZIP save dialog suggests a name derived from the
-  selection: a folder keeps its name (`Murat` → `Murat.zip`), a file drops its
-  extension (`Murat.txt` → `Murat.zip`), and several entries (whole folder
+  selection: a folder keeps its name (`Murat` â†’ `Murat.zip`), a file drops its
+  extension (`Murat.txt` â†’ `Murat.zip`), and several entries (whole folder
   content) use the containing folder's name. Extraction dialogs start in the
   opposite panel's directory.
 - Nested archives can be opened through a temporary extraction.
@@ -139,7 +139,7 @@ Source code and issue tracker: <https://github.com/conancobra/MkCommander>
   resets the previous one.
 - The **FTP** button in the top bar opens the full connection dialog.
   Ctrl+F opens a slim saved-profile picker instead (choose a profile,
-  Enter/click connects; Escape cancels — nothing connects automatically).
+  Enter/click connects; Escape cancels â€” nothing connects automatically).
   Connections always open in the currently active pane (left or right)
   without forcing a previously saved side. After connecting, the status
   bar shows `Connected to FTP: <host>` and a `Ctrl+D disconnects` hint;
@@ -176,19 +176,19 @@ connections; use IPv4 in that case.
   remote directory, with per-row direction and summary. Double-click a file
   present on both sides to inspect its line differences.
 
-### mise — Global Tool Manager
+### mise â€” Global Tool Manager
 
-- **Tools → Mise packages…** opens a modal dialog.
+- **Tools â†’ Mise packagesâ€¦** opens a modal dialog.
 - Live package search while typing (via `mise search` in the Rust backend);
   results show tool name, description, and URL.
 - Selecting a package and pressing Enter runs `mise use -g <package>`; the CLI
   output streams into the dialog's console area.
 - One-click actions for `mise upgrade`, `mise install`, `mise outdated`,
   `mise ls -g`, `mise doctor`, `mise self-update`, `mise prune`, and
-  `mise cache clear` — no typing required. Running commands can be cancelled.
+  `mise cache clear` â€” no typing required. Running commands can be cancelled.
 - The **_** button at the top right minimizes the dialog: mise commands keep
   running in the background, the main window stays usable, and the floating
-  “Show mise” chip (pulsing when a job finishes) brings the dialog back.
+  â€œShow miseâ€ chip (pulsing when a job finishes) brings the dialog back.
 - **Path install** adds `%LOCALAPPDATA%\mise\shims` to the persistent user
   PATH and activates mise for PowerShell.
 - If mise is not installed, MkCommander tries to install it automatically
@@ -198,33 +198,33 @@ connections; use IPv4 in that case.
 
 ### Integrated terminal
 
-- **Tools → Terminal** (or **Alt+T**) toggles the terminal view of the
+- **Tools â†’ Terminal** (or **Alt+T**) toggles the terminal view of the
   currently active pane (left or right, following the active panel focus).
   Each pane owns
   an independent terminal: opening the terminal in the other pane starts
   a second one there without touching the first, and both can be visible
   and running at the same time. Switching panes with Tab passes keyboard
   focus to the target pane's open terminal. Toggling again (or Escape) only hides
-  that pane's view — a running command and its session keep going in the
+  that pane's view â€” a running command and its session keep going in the
   background and reappear live when toggled back on. The terminal's own
   Close button terminates that pane's session.
 - The terminal is a real interactive PowerShell session (PTY) in the
-  active pane's current directory: type directly in the terminal view —
+  active pane's current directory: type directly in the terminal view â€”
   echo, prompt, Ctrl+C, arrow-key editing/history, Tab completion and
   interactive programs work like in a console; `cls`/`clear` empties the
   view including scrollback.
-- Each pane has a compact Git bar at its bottom: action dropdown →
-  text field with the full editable command → ▶ run button. The dropdown
-  lists 28 actions in workflow order (from “Clone repository locally”
-  through “Discard all unstaged changes”); selecting one
+- Each pane has a compact Git bar at its bottom: action dropdown â†’
+  text field with the full editable command â†’ â–¶ run button. The dropdown
+  lists 28 actions in workflow order (from â€œClone repository locallyâ€
+  through â€œDiscard all unstaged changesâ€); selecting one
   prefills the text field with its template (`git clone Link`,
-  `git commit -m "Nachricht"`, …) without overwriting manual edits.
-  Clicking ▶ warns first if a placeholder (`Link`, `Branchname`,
+  `git commit -m "Nachricht"`, â€¦) without overwriting manual edits.
+  Clicking â–¶ warns first if a placeholder (`Link`, `Branchname`,
   `Nachricht`) is still unchanged, otherwise runs the tokenized command
   in the pane's directory. After **every** run an output dialog shows
   the full stdout/stderr with a success/error hint (copyable,
-  scrollable; silent commands report “Command executed successfully
-  (exit code 0)”). Progress appears in the status bar and the pane
+  scrollable; silent commands report â€œCommand executed successfully
+  (exit code 0)â€). Progress appears in the status bar and the pane
   refreshes when finished. The backend re-validates every argv against
   a strict allowlist.
 
@@ -236,18 +236,18 @@ connections; use IPv4 in that case.
   `locales/` (also embedded under `src/locales/`, bundled as installer
   resources, packed into the MSIX package, and embedded into the binary as
   a fallback so packaged Store builds always show real texts); switch via
-  the language selector in the status bar — the choice is saved in the
+  the language selector in the status bar â€” the choice is saved in the
   settings.
   Additional languages: copy any `*.json` file from `locales/`, translate
   its values, and drop it as e.g. `fr.json` next to the executable (or into
-  the project `locales/` folder when running from source) — it appears in
+  the project `locales/` folder when running from source) â€” it appears in
   the selector automatically. Missing keys or invalid files fall back to
   English.
 - Status bar for all actions and modal error dialogs.
 - All internal dialogs can be moved by dragging their title bar; their position
   is clamped to the visible window area.
 - Window geometry, position, and maximized state are persisted and clamped to
-  visible monitors (minimum 640×420).
+  visible monitors (minimum 640Ã—420).
 - Optional intro video (`intro.mp4` next to the executable or in the working
   directory).
 - Dark frame, grey panels, dark toolbars, yellow buttons, green active preview
@@ -278,14 +278,14 @@ connections; use IPv4 in that case.
 | Ctrl+D | Disconnect remote connection (when connected) |
 | Alt+W | Play/pause preview media |
 | Alt+T | Open/toggle terminal (active pane) |
-| ← / → | Previous / next panel (when list focused) |
+| â† / â†’ | Previous / next panel (when list focused) |
 | Alt+F10 | Open menu bar (then arrow keys + Enter, or underlined letters) |
 | Alt+<underlined letter> | In dialogs: trigger the marked button (e.g. Alt+C = Connect); inside menus the underlined letters work the same way |
 | Alt+<underlined initial> | Open the menu whose title initial is underlined (localized per language; items likewise navigate by their underlined letter) |
 
 All commands are also available in the top menu bar (File, Edit, View,
-Connections, Tools, Help). Help → Keyboard shortcuts… lists every shortcut,
-Help → About… summarizes the program, and Help → Developer… shows the
+Connections, Tools, Help). Help â†’ Keyboard shortcutsâ€¦ lists every shortcut,
+Help â†’ Aboutâ€¦ summarizes the program, and Help â†’ Developerâ€¦ shows the
 developer's contact details (mail and website links open externally); the
 underlined letter in each menu title and item is its mnemonic.
 
@@ -293,19 +293,19 @@ underlined letter in each menu title and item is its mnemonic.
 
 Release builds produce:
 
-- `MkCommander.exe` – standalone executable (WebView2 runtime required, which
+- `MkCommander.exe` â€“ standalone executable (WebView2 runtime required, which
   is present on current Windows 10/11 systems).
-- `MkCommander_3.7.17_x64-setup.exe` – NSIS installer.
-- `MkCommander_3.7.17_x64_en-US.msi` – MSI installer.
-- `MkCommander_3.7.17.0_x64.msix` / `.msixupload` – MSIX package (Microsoft
+- `MkCommander_3.7.18_x64-setup.exe` â€“ NSIS installer.
+- `MkCommander_3.7.18_x64_en-US.msi` â€“ MSI installer.
+- `MkCommander_3.7.18.0_x64.msix` / `.msixupload` â€“ MSIX package (Microsoft
   Store format; identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`), created from the release EXE
   via `scripts/build-msix.ps1` (not part of `npm run build`).
 
-Current version: **3.7.17** (SemVer in Cargo/npm/Tauri, shown in the window
-title bar as `MkCommander v3.7.17`).
-Versioning rule: versions are only bumped on explicit instruction — then
-the patch version increments by 1 (3.7.17 → 3.7.18 → …); see `CHANGELOG.md`.
+Current version: **3.7.18** (SemVer in Cargo/npm/Tauri, shown in the window
+title bar as `MkCommander v3.7.18`).
+Versioning rule: versions are only bumped on explicit instruction â€” then
+the patch version increments by 1 (3.7.18 â†’ 3.7.18 â†’ â€¦); see `CHANGELOG.md`.
 
 Build outputs live under `src-tauri/target/release/` and
 `src-tauri/target/release/bundle/`.

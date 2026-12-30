@@ -1,17 +1,17 @@
 # MkCommander – Technical documentation
 
-This document describes the implementation of MkCommander 3.7.17, the Rust +
+This document describes the implementation of MkCommander 3.7.18, the Rust +
 Tauri 2 rewrite of the JavaFX application CsCommander. It covers architecture,
 module responsibilities, data flow, security decisions, build and packaging,
 and known limitations.
 
 Last updated: 20 December 2026.
 
-Versioning: plain SemVer `X.Y.Z` (currently **3.7.17**); versions are only
+Versioning: plain SemVer `X.Y.Z` (currently **3.7.18**); versions are only
 bumped on explicit instruction — then the patch component increments
-by 1 (3.7.17 → 3.7.18 …), and the
+by 1 (3.7.18 → 3.7.19 …), and the
 displayed form equals the stored form. The window title
-bar shows program name plus stored form (`MkCommander v3.7.17`, from
+bar shows program name plus stored form (`MkCommander v3.7.18`, from
 `tauri.conf.json` and reinforced via `setTitle` in `main.js`).
 `node scripts/check-version.mjs` verifies that all version locations
 (Cargo, Tauri config/title, npm + lockfiles, About text, installer names
@@ -615,9 +615,9 @@ clone only needs `npm install`.
 
 - `src-tauri/target/release/mkcommander.exe` and the Tauri launcher
   `MkCommander.exe` app.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.17_x64-setup.exe`.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.17_x64_en-US.msi`.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.17.0_x64.msix` (and
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.18_x64-setup.exe`.
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.18_x64_en-US.msi`.
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.18.0_x64.msix` (and
   `.msixupload`) via `scripts/build-msix.ps1` — MSIX for the Microsoft
   Store with the Partner Center identity (`ConanCobra.MkCommander`,
   publisher `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`, package family

@@ -643,5 +643,8 @@
   "properties.hiddenWord": "Hidden",
   "menu.language": "Lan<u>g</u>uage",
   "menu.editLanguage": "Ed<u>i</u>t {language} in editor",
-  "menu.reloadLanguage": "<u>R</u>eload language"
+  "menu.reloadLanguage": "<u>R</u>eload language",
+  "progress.currentFile": "Current file",
+  "status.cancelRequested": "Cancelling {title} ...",
+  "status.transferCancelled": "Transfer cancelled."
 }

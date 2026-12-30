@@ -67,7 +67,7 @@ class MkCommander {
 
     async start() {
         // Window title bar shows the program name plus the current version.
-        appWindow.setTitle("MkCommander v3.7.17").catch(() => {});
+        appWindow.setTitle("MkCommander v3.7.18").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";
@@ -592,11 +592,11 @@ class MkCommander {
     async listenForProgress() {
         await listen("transfer-progress", (event) => {
             const payload = event.payload || {};
-            this.updateProgress(payload.current, payload.doneBytes, payload.totalBytes, payload.finished);
+            this.updateProgress(payload.current, payload.doneBytes, payload.totalBytes, payload.finished, payload.fileDoneBytes, payload.fileTotalBytes);
         });
         await listen("remote-progress", (event) => {
             const payload = event.payload || {};
-            this.updateProgress(payload.current, payload.doneBytes, payload.totalBytes, payload.finished);
+            this.updateProgress(payload.current, payload.doneBytes, payload.totalBytes, payload.finished, payload.fileDoneBytes, payload.fileTotalBytes);
         });
         // Git-clone progress reuses the shared output event channel; each
         // running clone registers its own handler by job id (see panes.js).
@@ -1173,19 +1173,31 @@ class MkCommander {
         }
     }
 
-    showProgress(title, message) {
+    showProgress(title, message, options = {}) {
         if (modal.open) modal.close();
-        modal.style.width = "440px";
+        modal.style.width = "520px";
         modal.className = "";
+        const allowBackground = options.allowBackground !== false && !options.operationId;
+        const cancelLabel = options.operationId ? t("common.cancel") : t("progress.closeButton");
         modal.innerHTML = `
             <div class="dialog-title">${escapeHtml(title)}</div>
             <div class="dialog-body">
                 <p class="progress-message">${escapeHtml(message)}</p>
-                <div class="progress-track"><div class="progress-fill"></div></div>
                 <div class="progress-label"></div>
+                <div class="progress-track"><div class="progress-fill"></div></div>
+                <div class="progress-file-message"></div>
+                <div class="progress-file-label"></div>
+                <div class="progress-track"><div class="progress-file-fill"></div></div>
             </div>
-            <div class="dialog-buttons"><button type="button" class="secondary" id="progress-background" data-mnemonic="b">${t("progress.backgroundButton")}</button><button type="button" class="secondary" id="progress-close" data-mnemonic="c">${t("progress.closeButton")}</button></div>`;
+            <div class="dialog-buttons">${allowBackground ? `<button type="button" class="secondary" id="progress-background" data-mnemonic="b">${t("progress.backgroundButton")}</button>` : ""}<button type="button" class="secondary" id="progress-close" data-mnemonic="c">${cancelLabel}</button></div>`;
         modal.showModal();
+        modal.oncancel = (e) => {
+            if (this.progress?.operationId) {
+                e.preventDefault();
+                invoke("cancel_operation", { operationId: this.progress.operationId }).catch(() => {});
+                this.setStatus(t("status.cancelRequested", { title: this.progress.title || t("status.transferFallback") }));
+            }
+        };
         this.backgroundTransfer = null;
         this.refreshMenuBar?.();
         this.progress = {
@@ -1194,16 +1206,28 @@ class MkCommander {
             fill: modal.querySelector(".progress-fill"),
             label: modal.querySelector(".progress-label"),
             message: modal.querySelector(".progress-message"),
+            fileFill: modal.querySelector(".progress-file-fill"),
+            fileLabel: modal.querySelector(".progress-file-label"),
+            fileMessage: modal.querySelector(".progress-file-message"),
+            operationId: options.operationId || null,
         };
         modal.querySelector("#progress-close").addEventListener("click", () => {
+            if (this.progress?.operationId) {
+                invoke("cancel_operation", { operationId: this.progress.operationId }).catch(() => {});
+                this.setStatus(t("status.cancelRequested", { title: this.progress.title || t("status.transferFallback") }));
+                return;
+            }
             this.closeProgress();
         });
-        modal.querySelector("#progress-background").addEventListener("click", () => {
-            this.backgroundProgress();
-        });
+        const bg = modal.querySelector("#progress-background");
+        if (bg) {
+            bg.addEventListener("click", () => {
+                this.backgroundProgress();
+            });
+        }
     }
 
-    updateProgress(current, done, total, finished) {
+    updateProgress(current, done, total, finished, fileDone, fileTotal) {
         if (!this.progress) return;
         const doneBytes = Number(done) || 0;
         const totalBytes = Number(total) || 0;
@@ -1218,6 +1242,21 @@ class MkCommander {
               ? t("status.finished")
               : "";
         if (this.progress.label) this.progress.label.textContent = label;
+
+        const fDone = Number(fileDone) || 0;
+        const fTotal = Number(fileTotal) || 0;
+        if (this.progress.fileFill) {
+            const filePercent = fTotal > 0 ? Math.min(100, (fDone / fTotal) * 100) : (finished ? 100 : 0);
+            this.progress.fileFill.style.width = `${filePercent}%`;
+        }
+        if (this.progress.fileLabel) {
+            this.progress.fileLabel.textContent = fTotal > 0
+                ? `${formatSize(fDone)} / ${formatSize(fTotal)}`
+                : (finished ? "" : "");
+        }
+        if (this.progress.fileMessage) {
+            this.progress.fileMessage.textContent = fTotal > 0 ? t("progress.currentFile") : "";
+        }
 
         if (this.backgroundTransfer) {
             this.backgroundTransfer.current = current || this.backgroundTransfer.current;
@@ -1263,6 +1302,9 @@ class MkCommander {
     }
 
     closeProgress() {
+        if (this.progress?.dialog) {
+            this.progress.dialog.oncancel = null;
+        }
         if (this.progress?.dialog?.open) {
             this.progress.dialog.close();
         }
@@ -1372,11 +1414,13 @@ class MkCommander {
                     if (!decision) return;
                     skipPaths = decision.skipPaths;
                 }
-                this.showProgress(move ? t("copy.movingToRemote") : t("copy.uploading"), t("copy.preparingUpload"));
+                const opId = `remote-transfer-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+                this.showProgress(move ? t("copy.movingToRemote") : t("copy.uploading"), t("copy.preparingUpload"), { operationId: opId });
                 const result = await invoke("remote_upload", {
                     localPaths: entries.map((entry) => entry.path),
                     remoteDir: target.remoteDir,
                     skipPaths,
+                    operationId: opId,
                 });
                 this.closeProgress();
                 const succeeded = this.successfulEntries(entries, result, skipPaths);
@@ -1410,11 +1454,13 @@ class MkCommander {
                     if (!decision) return;
                     skipPaths = decision.skipPaths;
                 }
-                this.showProgress(move ? t("copy.movingFromRemote") : t("copy.downloading"), t("copy.preparingDownload"));
+                const opId = `remote-transfer-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+                this.showProgress(move ? t("copy.movingFromRemote") : t("copy.downloading"), t("copy.preparingDownload"), { operationId: opId });
                 const result = await invoke("remote_download", {
                     remotePaths: entries.map((entry) => entry.path),
                     targetDir: target.localPath,
                     skipPaths,
+                    operationId: opId,
                 });
                 this.closeProgress();
                 const succeeded = this.successfulEntries(entries, result, skipPaths);
@@ -1476,6 +1522,14 @@ class MkCommander {
             this.updateRemoteUi();
         } catch (error) {
             this.closeProgress();
+            const msg = String(error?.message || error || "");
+            if (msg.toLowerCase().includes("cancelled") || msg.toLowerCase().includes("canceled")) {
+                this.setStatus(t("status.transferCancelled"));
+                try { await target.refresh(); } catch {}
+                try { await source.refresh(); } catch {}
+                this.updateRemoteUi();
+                return;
+            }
             this.reportError(move ? t("copy.moveFailed") : t("copy.copyFailed"), error);
         }
     }

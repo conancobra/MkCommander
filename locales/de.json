@@ -643,5 +643,8 @@
   "properties.hiddenWord": "Versteckt",
   "menu.language": "<u>S</u>prache",
   "menu.editLanguage": "{language} im Ed<u>i</u>tor bearbeiten",
-  "menu.reloadLanguage": "<u>S</u>prache neu laden"
+  "menu.reloadLanguage": "<u>S</u>prache neu laden",
+  "progress.currentFile": "Aktuelle Datei",
+  "status.cancelRequested": "{title} wird abgebrochen ...",
+  "status.transferCancelled": "Übertragung abgebrochen."
 }

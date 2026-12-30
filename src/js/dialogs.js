@@ -559,7 +559,7 @@ export function showOverwritePrompt({ name, sourcePath, targetPath, index = 0, t
     ];
     return openModal({
         title: t("dialogs.overwriteTitle"),
-        width: "520px",
+        width: "640px",
         body: `
             <p class="dialog-message">${escapeHtml(many ? t("dialogs.overwriteMessageCount", { index: index + 1, total }) : t("dialogs.overwriteMessage"))}</p>
             <p class="overwrite-name">${escapeHtml(name)}</p>

@@ -1182,6 +1182,7 @@ body.dialog-dragging dialog.dragging {
     padding: 8px 12px;
     background: var(--frame-light);
     border-top: 1px solid #111;
+    flex-wrap: wrap;
 }
 
 .dialog-buttons .spacer {

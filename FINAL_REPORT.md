@@ -1,4 +1,4 @@
-# MkCommander 3.7.17 – Final report
+# MkCommander 3.7.18 – Final report
 
 Status: complete. MkCommander is a native Rust + Tauri 2 rewrite of the JavaFX
 application CsCommander. The UI is plain HTML/CSS/ES modules in `src/`; all
@@ -11,11 +11,11 @@ Date: 17 December 2026
 `npm run build` produces:
 
 - `src-tauri/target/release/mkcommander.exe` – standalone executable.
-- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.17_x64-setup.exe` –
+- `src-tauri/target/release/bundle/nsis/MkCommander_3.7.18_x64-setup.exe` –
   NSIS installer.
-- `src-tauri/target/release/bundle/msi/MkCommander_3.7.17_x64_en-US.msi` –
+- `src-tauri/target/release/bundle/msi/MkCommander_3.7.18_x64_en-US.msi` –
   MSI installer.
-- `src-tauri/target/release/bundle/msix/MkCommander_3.7.17.0_x64.msix` (+
+- `src-tauri/target/release/bundle/msix/MkCommander_3.7.18.0_x64.msix` (+
   `.msixupload`) via `scripts/build-msix.ps1` – Microsoft Store package
   (identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`).
@@ -68,10 +68,17 @@ automatically before `dev`/`build`) and is not tracked by Git.
   pane (command dropdown, URL field, context-aware options dropdown).
 - FTP connects into the currently active pane; the hidden-files toggle is
   synced across button and both panes and persisted across restarts.
-- See `CHANGELOG.md` for the version history (current: 3.7.17).
+- See `CHANGELOG.md` for the version history (current: 3.7.18).
 
 ## Recent fixes
 
+- **FTP copy progress:** FTP download/upload shows total size (precomputed,
+  incl. directories) plus total and per-file progress bars/byte counts.
+- **FTP transfer cancel:** Cancel/Escape actually cancels the backend FTP
+  transfer (mutex released) instead of only closing the dialog while the
+  copy kept running and blocked/froze the app.
+- **Overwrite dialog:** wider dialog and wrapped buttons so long localized
+  labels are not cut off.
 - **Per-pane terminals:** the backend keeps PTY sessions by id in a
   `HashMap` (one per pane half), so opening, using or closing one terminal
   never stops or blocks the other; Tab inside a terminal switches halves

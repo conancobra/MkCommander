@@ -8,6 +8,8 @@ use std::fs;
 use std::io::{Read, Write};
 use std::net::ToSocketAddrs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use chrono::{Local, TimeZone};
@@ -38,6 +40,8 @@ pub struct RemoteProgress {
     pub current: String,
     pub done_bytes: u64,
     pub total_bytes: u64,
+    pub file_done_bytes: u64,
+    pub file_total_bytes: u64,
     pub finished: bool,
 }
 
@@ -827,6 +831,8 @@ fn emit_progress(
     current: &str,
     done: u64,
     total: u64,
+    file_done: u64,
+    file_total: u64,
     finished: bool,
 ) {
     let _ = app.emit(
@@ -836,9 +842,19 @@ fn emit_progress(
             current: current.to_string(),
             done_bytes: done,
             total_bytes: total,
+            file_done_bytes: file_done,
+            file_total_bytes: file_total,
             finished,
         },
     );
+}
+
+fn ensure_not_cancelled(cancel: &Arc<AtomicBool>) -> Result<(), String> {
+    if cancel.load(Ordering::Relaxed) {
+        Err("Transfer cancelled.".to_string())
+    } else {
+        Ok(())
+    }
 }
 
 fn download_ftp(
@@ -848,6 +864,8 @@ fn download_ftp(
     app: &AppHandle,
     done: &mut u64,
     total: u64,
+    file_total: u64,
+    cancel: &Arc<AtomicBool>,
 ) -> Result<(), String> {
     if let Some(parent) = local_path.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
@@ -855,14 +873,17 @@ fn download_ftp(
     let mut stream = ftp.retr_as_stream(remote_path).map_err(|error| error.to_string())?;
     let mut file = fs::File::create(local_path).map_err(|error| error.to_string())?;
     let mut buffer = vec![0u8; 64 * 1024];
+    let mut file_done = 0u64;
     loop {
+        ensure_not_cancelled(cancel)?;
         let read = stream.read(&mut buffer).map_err(|error| error.to_string())?;
         if read == 0 {
             break;
         }
         file.write_all(&buffer[..read]).map_err(|error| error.to_string())?;
         *done += read as u64;
-        emit_progress(app, "download", remote_path, *done, total, false);
+        file_done += read as u64;
+        emit_progress(app, "download", remote_path, *done, total, file_done, file_total, false);
     }
     ftp.finalize_retr_stream(stream)
         .map_err(|error| error.to_string())?;
@@ -876,6 +897,8 @@ fn download_secure(
     app: &AppHandle,
     done: &mut u64,
     total: u64,
+    file_total: u64,
+    cancel: &Arc<AtomicBool>,
 ) -> Result<(), String> {
     if let Some(parent) = local_path.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
@@ -883,14 +906,17 @@ fn download_secure(
     let mut stream = ftp.retr_as_stream(remote_path).map_err(|error| error.to_string())?;
     let mut file = fs::File::create(local_path).map_err(|error| error.to_string())?;
     let mut buffer = vec![0u8; 64 * 1024];
+    let mut file_done = 0u64;
     loop {
+        ensure_not_cancelled(cancel)?;
         let read = stream.read(&mut buffer).map_err(|error| error.to_string())?;
         if read == 0 {
             break;
         }
         file.write_all(&buffer[..read]).map_err(|error| error.to_string())?;
         *done += read as u64;
-        emit_progress(app, "download", remote_path, *done, total, false);
+        file_done += read as u64;
+        emit_progress(app, "download", remote_path, *done, total, file_done, file_total, false);
     }
     ftp.finalize_retr_stream(stream)
         .map_err(|error| error.to_string())?;
@@ -904,6 +930,8 @@ fn download_sftp(
     app: &AppHandle,
     done: &mut u64,
     total: u64,
+    file_total: u64,
+    cancel: &Arc<AtomicBool>,
 ) -> Result<(), String> {
     if let Some(parent) = local_path.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
@@ -914,14 +942,17 @@ fn download_sftp(
         .map_err(|error| error.to_string())?;
     let mut file = fs::File::create(local_path).map_err(|error| error.to_string())?;
     let mut buffer = vec![0u8; 64 * 1024];
+    let mut file_done = 0u64;
     loop {
+        ensure_not_cancelled(cancel)?;
         let read = remote.read(&mut buffer).map_err(|error| error.to_string())?;
         if read == 0 {
             break;
         }
         file.write_all(&buffer[..read]).map_err(|error| error.to_string())?;
         *done += read as u64;
-        emit_progress(app, "download", remote_path, *done, total, false);
+        file_done += read as u64;
+        emit_progress(app, "download", remote_path, *done, total, file_done, file_total, false);
     }
     Ok(())
 }
@@ -933,18 +964,23 @@ fn upload_ftp(
     app: &AppHandle,
     done: &mut u64,
     total: u64,
+    file_total: u64,
+    cancel: &Arc<AtomicBool>,
 ) -> Result<(), String> {
     let mut file = fs::File::open(local_path).map_err(|error| error.to_string())?;
     let mut buffer = vec![0u8; 64 * 1024];
     let mut stream = ftp.put_with_stream(remote_path).map_err(|error| error.to_string())?;
+    let mut file_done = 0u64;
     loop {
+        ensure_not_cancelled(cancel)?;
         let read = file.read(&mut buffer).map_err(|error| error.to_string())?;
         if read == 0 {
             break;
         }
         stream.write_all(&buffer[..read]).map_err(|error| error.to_string())?;
         *done += read as u64;
-        emit_progress(app, "upload", remote_path, *done, total, false);
+        file_done += read as u64;
+        emit_progress(app, "upload", remote_path, *done, total, file_done, file_total, false);
     }
     ftp.finalize_put_stream(stream)
         .map_err(|error| error.to_string())?;
@@ -958,18 +994,23 @@ fn upload_secure(
     app: &AppHandle,
     done: &mut u64,
     total: u64,
+    file_total: u64,
+    cancel: &Arc<AtomicBool>,
 ) -> Result<(), String> {
     let mut file = fs::File::open(local_path).map_err(|error| error.to_string())?;
     let mut buffer = vec![0u8; 64 * 1024];
     let mut stream = ftp.put_with_stream(remote_path).map_err(|error| error.to_string())?;
+    let mut file_done = 0u64;
     loop {
+        ensure_not_cancelled(cancel)?;
         let read = file.read(&mut buffer).map_err(|error| error.to_string())?;
         if read == 0 {
             break;
         }
         stream.write_all(&buffer[..read]).map_err(|error| error.to_string())?;
         *done += read as u64;
-        emit_progress(app, "upload", remote_path, *done, total, false);
+        file_done += read as u64;
+        emit_progress(app, "upload", remote_path, *done, total, file_done, file_total, false);
     }
     ftp.finalize_put_stream(stream)
         .map_err(|error| error.to_string())?;
@@ -983,6 +1024,8 @@ fn upload_sftp(
     app: &AppHandle,
     done: &mut u64,
     total: u64,
+    file_total: u64,
+    cancel: &Arc<AtomicBool>,
 ) -> Result<(), String> {
     let mut file = fs::File::open(local_path).map_err(|error| error.to_string())?;
     let mut remote = session
@@ -990,16 +1033,30 @@ fn upload_sftp(
         .create(Path::new(remote_path))
         .map_err(|error| error.to_string())?;
     let mut buffer = vec![0u8; 64 * 1024];
+    let mut file_done = 0u64;
     loop {
+        ensure_not_cancelled(cancel)?;
         let read = file.read(&mut buffer).map_err(|error| error.to_string())?;
         if read == 0 {
             break;
         }
         remote.write_all(&buffer[..read]).map_err(|error| error.to_string())?;
         *done += read as u64;
-        emit_progress(app, "upload", remote_path, *done, total, false);
+        file_done += read as u64;
+        emit_progress(app, "upload", remote_path, *done, total, file_done, file_total, false);
     }
     Ok(())
+}
+
+fn remote_file_size(connection: &mut RemoteConnection, path: &str) -> u64 {
+    let trimmed = path.trim_end_matches('/');
+    let Some((parent, name)) = trimmed.rsplit_once('/') else { return 0; };
+    let parent = if parent.is_empty() { "/" } else { parent };
+    list_remote(connection, parent)
+        .ok()
+        .and_then(|entries| entries.into_iter().find(|e| e.name == name))
+        .map(|e| e.size)
+        .unwrap_or(0)
 }
 
 fn download_entry(
@@ -1009,11 +1066,15 @@ fn download_entry(
     app: &AppHandle,
     done: &mut u64,
     total: u64,
+    cancel: &Arc<AtomicBool>,
 ) -> Result<(), String> {
+    ensure_not_cancelled(cancel)?;
+    let file_total = remote_file_size(connection, remote_path);
+    emit_progress(app, "download", remote_path, *done, total, 0, file_total, false);
     match &mut connection.inner {
-        RemoteInner::Plain(ftp) => download_ftp(ftp, remote_path, local_path, app, done, total),
-        RemoteInner::Secure(ftp) => download_secure(ftp, remote_path, local_path, app, done, total),
-        RemoteInner::Sftp(sftp) => download_sftp(sftp, remote_path, local_path, app, done, total),
+        RemoteInner::Plain(ftp) => download_ftp(ftp, remote_path, local_path, app, done, total, file_total, cancel),
+        RemoteInner::Secure(ftp) => download_secure(ftp, remote_path, local_path, app, done, total, file_total, cancel),
+        RemoteInner::Sftp(sftp) => download_sftp(sftp, remote_path, local_path, app, done, total, file_total, cancel),
     }
 }
 
@@ -1024,11 +1085,15 @@ fn upload_file(
     app: &AppHandle,
     done: &mut u64,
     total: u64,
+    cancel: &Arc<AtomicBool>,
 ) -> Result<(), String> {
+    ensure_not_cancelled(cancel)?;
+    let file_total = fs::metadata(local_path).map(|m| m.len()).unwrap_or(0);
+    emit_progress(app, "upload", remote_path, *done, total, 0, file_total, false);
     match &mut connection.inner {
-        RemoteInner::Plain(ftp) => upload_ftp(ftp, local_path, remote_path, app, done, total),
-        RemoteInner::Secure(ftp) => upload_secure(ftp, local_path, remote_path, app, done, total),
-        RemoteInner::Sftp(sftp) => upload_sftp(sftp, local_path, remote_path, app, done, total),
+        RemoteInner::Plain(ftp) => upload_ftp(ftp, local_path, remote_path, app, done, total, file_total, cancel),
+        RemoteInner::Secure(ftp) => upload_secure(ftp, local_path, remote_path, app, done, total, file_total, cancel),
+        RemoteInner::Sftp(sftp) => upload_sftp(sftp, local_path, remote_path, app, done, total, file_total, cancel),
     }
 }
 
@@ -1056,17 +1121,20 @@ fn download_tree(
     app: &AppHandle,
     done: &mut u64,
     total: u64,
+    cancel: &Arc<AtomicBool>,
 ) -> Result<(), String> {
+    ensure_not_cancelled(cancel)?;
     let entries = list_remote(connection, remote_path)?;
     for entry in entries {
+        ensure_not_cancelled(cancel)?;
         let remote_child = entry.path.clone().unwrap_or_default();
         let local_child = local_path.join(&entry.name);
         if entry.directory {
             fs::create_dir_all(&local_child).map_err(|error| error.to_string())?;
-            download_tree(connection, &remote_child, &local_child, app, done, total)?;
+            download_tree(connection, &remote_child, &local_child, app, done, total, cancel)?;
             let _ = list_remote(connection, remote_path);
         } else {
-            download_entry(connection, &remote_child, &local_child, app, done, total)?;
+            download_entry(connection, &remote_child, &local_child, app, done, total, cancel)?;
             let _ = list_remote(connection, remote_path);
         }
     }
@@ -1080,17 +1148,20 @@ fn upload_tree(
     app: &AppHandle,
     done: &mut u64,
     total: u64,
+    cancel: &Arc<AtomicBool>,
 ) -> Result<(), String> {
+    ensure_not_cancelled(cancel)?;
     for entry in fs::read_dir(local_path).map_err(|error| error.to_string())? {
+        ensure_not_cancelled(cancel)?;
         let entry = entry.map_err(|error| error.to_string())?;
         let child = entry.path();
         let name = util::file_name(&child);
         let remote_child = util::join_remote(remote_path, &name);
         if child.is_dir() {
             mkdir_remote(connection, &remote_child)?;
-            upload_tree(connection, &child, &remote_child, app, done, total)?;
+            upload_tree(connection, &child, &remote_child, app, done, total, cancel)?;
         } else {
-            upload_file(connection, &child, &remote_child, app, done, total)?;
+            upload_file(connection, &child, &remote_child, app, done, total, cancel)?;
         }
     }
     Ok(())
@@ -1104,6 +1175,30 @@ fn tree_bytes(path: &Path) -> u64 {
     }
 }
 
+fn remote_path_total_size(connection: &mut RemoteConnection, path: &str) -> u64 {
+    match list_remote(connection, path) {
+        Ok(entries) => {
+            let trimmed = path.trim_end_matches('/');
+            let name = trimmed.rsplit('/').next().unwrap_or(trimmed);
+            let is_file_listing = entries.len() == 1 && !entries[0].directory && entries[0].name == name;
+            if is_file_listing {
+                return entries[0].size;
+            }
+            entries
+                .iter()
+                .map(|entry| {
+                    if entry.directory {
+                        remote_path_total_size(connection, entry.path.as_deref().unwrap_or(path))
+                    } else {
+                        entry.size
+                    }
+                })
+                .sum()
+        }
+        Err(_) => remote_file_size(connection, path),
+    }
+}
+
 #[tauri::command]
 pub async fn remote_download(
     app: AppHandle,
@@ -1111,9 +1206,15 @@ pub async fn remote_download(
     remote_paths: Vec<String>,
     target_dir: String,
     skip_paths: Vec<String>,
+    operation_id: Option<String>,
 ) -> Result<TransferResult, String> {
     let remote = state.remote.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    let cancel = operation_id
+        .as_deref()
+        .map(|id| state.cancellation(id))
+        .unwrap_or_else(|| Arc::new(AtomicBool::new(false)));
+    let op_id = operation_id.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
         let target_root = PathBuf::from(&target_dir);
         if !target_root.is_dir() {
             return Err(format!("Destination does not exist: {target_dir}"));
@@ -1124,48 +1225,62 @@ pub async fn remote_download(
             .ok_or_else(|| "No remote connection is open.".to_string())?;
         let mut total = 0u64;
         for path in &remote_paths {
-            if let Ok(entries) = list_remote(connection, path) {
-                let mut sum = 0u64;
-                for entry in entries {
-                    if !entry.directory {
-                        sum += entry.size;
-                    }
-                }
-                total += sum;
+            if skip_paths.contains(path) {
+                continue;
             }
+            ensure_not_cancelled(&cancel)?;
+            total += remote_path_total_size(connection, path);
         }
         let mut done = 0u64;
         let mut completed = 0usize;
         let mut skipped = 0usize;
         let mut errors = Vec::new();
+        emit_progress(&app, "download", "", 0, total, 0, 0, false);
         for path in &remote_paths {
             if skip_paths.contains(path) {
                 skipped += 1;
                 continue;
             }
+            ensure_not_cancelled(&cancel)?;
             let name = path.rsplit('/').next().unwrap_or(path).to_string();
             let local = target_root.join(&name);
-            let is_dir = list_remote(connection, path).is_ok();
+            let is_dir = list_remote(connection, path)
+                .map(|entries| {
+                    let trimmed = path.trim_end_matches('/');
+                    let n = trimmed.rsplit('/').next().unwrap_or(trimmed);
+                    !(entries.len() == 1 && !entries[0].directory && entries[0].name == n)
+                })
+                .unwrap_or(false);
             let result = if is_dir {
                 if local.exists() {
                     util::delete_path(&local).map_err(|error| error.to_string())?;
                 }
                 fs::create_dir_all(&local)
                     .map_err(|error| error.to_string())
-                    .and_then(|_| download_tree(connection, path, &local, &app, &mut done, total))
+                    .and_then(|_| download_tree(connection, path, &local, &app, &mut done, total, &cancel))
             } else {
-                download_entry(connection, path, &local, &app, &mut done, total)
+                download_entry(connection, path, &local, &app, &mut done, total, &cancel)
             };
             match result {
                 Ok(()) => completed += 1,
-                Err(error) => errors.push(format!("{path}: {error}")),
+                Err(error) => {
+                    if cancel.load(Ordering::Relaxed) || error == "Transfer cancelled." {
+                        emit_progress(&app, "download", "", done, total, 0, 0, true);
+                        return Err("Transfer cancelled.".to_string());
+                    }
+                    errors.push(format!("{path}: {error}"));
+                }
             }
         }
-        emit_progress(&app, "download", "", done, total, true);
+        emit_progress(&app, "download", "", done, total, 0, 0, true);
         Ok(TransferResult { completed, skipped, renamed: 0, errors })
     })
     .await
-    .map_err(|error| format!("Remote download failed: {error}"))?
+    .map_err(|error| format!("Remote download failed: {error}"))?;
+    if let Some(id) = op_id {
+        state.clear_cancellation(&id);
+    }
+    result
 }
 
 #[tauri::command]
@@ -1175,45 +1290,64 @@ pub async fn remote_upload(
     local_paths: Vec<String>,
     remote_dir: String,
     skip_paths: Vec<String>,
+    operation_id: Option<String>,
 ) -> Result<TransferResult, String> {
     let remote = state.remote.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    let cancel = operation_id
+        .as_deref()
+        .map(|id| state.cancellation(id))
+        .unwrap_or_else(|| Arc::new(AtomicBool::new(false)));
+    let op_id = operation_id.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
         let mut guard = remote.lock().unwrap();
         let connection = guard
             .as_mut()
             .ok_or_else(|| "No remote connection is open.".to_string())?;
         let total: u64 = local_paths
             .iter()
+            .filter(|path| !skip_paths.contains(path))
             .map(|path| tree_bytes(Path::new(path)))
             .sum();
         let mut done = 0u64;
         let mut completed = 0usize;
         let mut skipped = 0usize;
         let mut errors = Vec::new();
+        emit_progress(&app, "upload", "", 0, total, 0, 0, false);
         for path in &local_paths {
             if skip_paths.contains(path) {
                 skipped += 1;
                 continue;
             }
+            ensure_not_cancelled(&cancel)?;
             let local = PathBuf::from(path);
             let name = util::file_name(&local);
             let remote_target = util::join_remote(&remote_dir, &name);
             let result = if local.is_dir() {
                 mkdir_remote(connection, &remote_target)
-                    .and_then(|_| upload_tree(connection, &local, &remote_target, &app, &mut done, total))
+                    .and_then(|_| upload_tree(connection, &local, &remote_target, &app, &mut done, total, &cancel))
             } else {
-                upload_file(connection, &local, &remote_target, &app, &mut done, total)
+                upload_file(connection, &local, &remote_target, &app, &mut done, total, &cancel)
             };
             match result {
                 Ok(()) => completed += 1,
-                Err(error) => errors.push(format!("{path}: {error}")),
+                Err(error) => {
+                    if cancel.load(Ordering::Relaxed) || error == "Transfer cancelled." {
+                        emit_progress(&app, "upload", "", done, total, 0, 0, true);
+                        return Err("Transfer cancelled.".to_string());
+                    }
+                    errors.push(format!("{path}: {error}"));
+                }
             }
         }
-        emit_progress(&app, "upload", "", done, total, true);
+        emit_progress(&app, "upload", "", done, total, 0, 0, true);
         Ok(TransferResult { completed, skipped, renamed: 0, errors })
     })
     .await
-    .map_err(|error| format!("Remote upload failed: {error}"))?
+    .map_err(|error| format!("Remote upload failed: {error}"))?;
+    if let Some(id) = op_id {
+        state.clear_cancellation(&id);
+    }
+    result
 }
 
 /// Whether `path` exists on the server. Listing the parent directory and
@@ -1458,6 +1592,7 @@ pub async fn remote_sync_transfer(
             .sum();
         let mut done = 0u64;
         let mut copied = 0usize;
+        let cancel = Arc::new(AtomicBool::new(false));
         for selection in &selections {
             let relative = selection.relative.replace('\\', "/");
             let remote_path = util::join_remote(&remote_root, &relative);
@@ -1469,13 +1604,13 @@ pub async fn remote_sync_transfer(
                     fs::create_dir_all(&local_path).map_err(|error| error.to_string())?;
                 }
             } else if upload {
-                upload_file(connection, &local_path, &remote_path, &app, &mut done, total)?;
+                upload_file(connection, &local_path, &remote_path, &app, &mut done, total, &cancel)?;
             } else {
-                download_entry(connection, &remote_path, &local_path, &app, &mut done, total)?;
+                download_entry(connection, &remote_path, &local_path, &app, &mut done, total, &cancel)?;
             }
             copied += 1;
         }
-        emit_progress(&app, if upload { "sync-upload" } else { "sync-download" }, "", done, total, true);
+        emit_progress(&app, if upload { "sync-upload" } else { "sync-download" }, "", done, total, 0, 0, true);
         Ok::<_, String>(copied)
     })
     .await

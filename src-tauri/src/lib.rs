@@ -18,6 +18,11 @@ mod util;
 
 use tauri::{Manager, PhysicalPosition, PhysicalSize, WindowEvent};
 
+#[tauri::command]
+fn cancel_operation(state: tauri::State<'_, state::AppState>, operation_id: String) {
+    state.cancel(&operation_id);
+}
+
 fn restore_window(window: &tauri::WebviewWindow) {
     let saved = settings::load().window;
     if saved.width >= 320.0 && saved.height >= 200.0 {
@@ -98,6 +103,7 @@ pub fn run() {
             dialogs::file_stamp,
             search::search,
             search::search_cancel,
+            cancel_operation,
             rename::multirename_preview,
             rename::multirename_apply,
             archive::archive_open,

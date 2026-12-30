@@ -2,13 +2,28 @@
 
 ## Versioning rule
 
-Plain SemVer `X.Y.Z` (currently 3.7.17): versions are only bumped and
+Plain SemVer `X.Y.Z` (currently 3.7.18): versions are only bumped and
 released on explicit instruction — then the **patch** component increments
-by 1 (3.7.0 → 3.7.1 → 3.7.2 …); stored and displayed forms are identical.
+by 1 (3.7.0 → 3.7.1 → ... → 3.7.18); stored and displayed forms are identical.
 (Earlier entries 3.00–3.07 used a two-digit display scheme.) On each bump update
 `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package.json`
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
+
+## 3.7.18
+
+- **FTP copy progress (local target):** downloading/uploading over FTP now
+  shows transfer info like local copies - total size (computed up front,
+  including directories), total progress bar/bytes and a per-file progress
+  bar/bytes with the current file name.
+- **FTP transfer cancel fixed:** Cancel/Escape on an FTP transfer now
+  actually cancels the backend operation (the remote session mutex is
+  released) instead of only closing the dialog while the transfer kept
+  running in the background and blocking/freezing the app. Remote
+  transfer dialogs show Cancel (no unsafe backgrounding).
+- **Overwrite dialog layout:** the overwrite-confirm dialog is wider and
+  its buttons wrap, so long localized labels (e.g. German
+  "Alle überschreiben") are no longer cut off.
 
 ## 3.7.17
 
