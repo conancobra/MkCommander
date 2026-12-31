@@ -2,13 +2,26 @@
 
 ## Versioning rule
 
-Plain SemVer `X.Y.Z` (currently 3.7.18): versions are only bumped and
+Plain SemVer `X.Y.Z` (currently 3.7.19): versions are only bumped and
 released on explicit instruction — then the **patch** component increments
 by 1 (3.7.0 → 3.7.1 → ... → 3.7.18); stored and displayed forms are identical.
 (Earlier entries 3.00–3.07 used a two-digit display scheme.) On each bump update
 `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package.json`
 (+ lockfile root entries), the About text in `src/js/menubar.js`, installer
 file names in the docs, and add an entry below.
+
+## 3.7.19
+
+- **FTP overwrite skip fixed:** "Skip all" in the overwrite dialog now
+  also skips the currently selected conflict (not only the remaining ones),
+  so identical FTP->local copies are not re-downloaded.
+- **FTP cancel no longer destroys local files:** downloads go to a temporary
+  file/folder and are moved into place only on success; cancelling leaves the
+  existing local file/folder intact.
+- **FTP cancel no longer desyncs/crashes the session:** cancelling a
+  mid-transfer FTP operation drops the desynced connection instead of
+  reusing it, preventing freezes/crashes on the next remote action
+  (reconnect required after cancel).
 
 ## 3.7.18
 

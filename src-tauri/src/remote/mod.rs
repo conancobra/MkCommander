@@ -1252,20 +1252,62 @@ pub async fn remote_download(
                 })
                 .unwrap_or(false);
             let result = if is_dir {
-                if local.exists() {
-                    util::delete_path(&local).map_err(|error| error.to_string())?;
+                let tmp = local.with_file_name(format!("{}.mkcdownload", name));
+                if tmp.exists() {
+                    let _ = util::delete_path(&tmp);
                 }
-                fs::create_dir_all(&local)
-                    .map_err(|error| error.to_string())
-                    .and_then(|_| download_tree(connection, path, &local, &app, &mut done, total, &cancel))
+                let r: Result<(), String> = (|| {
+                    fs::create_dir_all(&tmp).map_err(|error| error.to_string())?;
+                    download_tree(connection, path, &tmp, &app, &mut done, total, &cancel)?;
+                    if local.exists() {
+                        util::delete_path(&local).map_err(|error| error.to_string())?;
+                    }
+                    if fs::rename(&tmp, &local).is_err() {
+                        util::copy_path(&tmp, &local).map_err(|error| error.to_string())?;
+                        util::delete_path(&tmp).map_err(|error| error.to_string())?;
+                    }
+                    Ok(())
+                })();
+                if r.is_err() {
+                    let _ = util::delete_path(&tmp);
+                }
+                r
             } else {
-                download_entry(connection, path, &local, &app, &mut done, total, &cancel)
+                let tmp = local.with_file_name(format!("{}.mkcdownload", name));
+                if tmp.exists() {
+                    let _ = fs::remove_file(&tmp);
+                }
+                match download_entry(connection, path, &tmp, &app, &mut done, total, &cancel) {
+                    Ok(()) => {
+                        let r: Result<(), String> = (|| {
+                            if local.exists() {
+                                util::delete_path(&local).map_err(|error| error.to_string())?;
+                            }
+                            if fs::rename(&tmp, &local).is_err() {
+                                util::copy_path(&tmp, &local).map_err(|error| error.to_string())?;
+                                let _ = fs::remove_file(&tmp);
+                            }
+                            Ok(())
+                        })();
+                        if r.is_err() {
+                            let _ = fs::remove_file(&tmp);
+                        }
+                        r
+                    }
+                    Err(error) => {
+                        let _ = fs::remove_file(&tmp);
+                        Err(error)
+                    }
+                }
             };
             match result {
                 Ok(()) => completed += 1,
                 Err(error) => {
                     if cancel.load(Ordering::Relaxed) || error == "Transfer cancelled." {
                         emit_progress(&app, "download", "", done, total, 0, 0, true);
+                        // The FTP data channel may be mid-transfer; drop the connection so
+                        // the desynced control channel is not reused.
+                        *guard = None;
                         return Err("Transfer cancelled.".to_string());
                     }
                     errors.push(format!("{path}: {error}"));
@@ -1333,6 +1375,9 @@ pub async fn remote_upload(
                 Err(error) => {
                     if cancel.load(Ordering::Relaxed) || error == "Transfer cancelled." {
                         emit_progress(&app, "upload", "", done, total, 0, 0, true);
+                        // The FTP data channel may be mid-transfer; drop the connection so
+                        // the desynced control channel is not reused.
+                        *guard = None;
                         return Err("Transfer cancelled.".to_string());
                     }
                     errors.push(format!("{path}: {error}"));

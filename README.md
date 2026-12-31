@@ -295,17 +295,17 @@ Release builds produce:
 
 - `MkCommander.exe` â€“ standalone executable (WebView2 runtime required, which
   is present on current Windows 10/11 systems).
-- `MkCommander_3.7.18_x64-setup.exe` â€“ NSIS installer.
-- `MkCommander_3.7.18_x64_en-US.msi` â€“ MSI installer.
-- `MkCommander_3.7.18.0_x64.msix` / `.msixupload` â€“ MSIX package (Microsoft
+- `MkCommander_3.7.19_x64-setup.exe` â€“ NSIS installer.
+- `MkCommander_3.7.19_x64_en-US.msi` â€“ MSI installer.
+- `MkCommander_3.7.19.0_x64.msix` / `.msixupload` â€“ MSIX package (Microsoft
   Store format; identity `ConanCobra.MkCommander`, publisher
   `CN=A4CCD9A1-BC58-4C2D-960C-DD76DDB8D1C9`), created from the release EXE
   via `scripts/build-msix.ps1` (not part of `npm run build`).
 
-Current version: **3.7.18** (SemVer in Cargo/npm/Tauri, shown in the window
-title bar as `MkCommander v3.7.18`).
+Current version: **3.7.19** (SemVer in Cargo/npm/Tauri, shown in the window
+title bar as `MkCommander v3.7.19`).
 Versioning rule: versions are only bumped on explicit instruction â€” then
-the patch version increments by 1 (3.7.18 â†’ 3.7.18 â†’ â€¦); see `CHANGELOG.md`.
+the patch version increments by 1 (3.7.19 â†’ 3.7.19 â†’ â€¦); see `CHANGELOG.md`.
 
 Build outputs live under `src-tauri/target/release/` and
 `src-tauri/target/release/bundle/`.

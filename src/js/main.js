@@ -67,7 +67,7 @@ class MkCommander {
 
     async start() {
         // Window title bar shows the program name plus the current version.
-        appWindow.setTitle("MkCommander v3.7.18").catch(() => {});
+        appWindow.setTitle("MkCommander v3.7.19").catch(() => {});
         // Startup-Phasen messen (DevTools-Konsole). Aktivieren mit:
         // localStorage.setItem("mkc-profile", "1") vor dem Start.
         const profile = window.localStorage?.getItem("mkc-profile") === "1";
@@ -1332,9 +1332,9 @@ class MkCommander {
             }
             const choice = await showOverwritePrompt({ ...conflict, index, total: conflicts.length });
             if (choice === "overwrite") overwritePaths.push(conflict.sourcePath);
-            else if (choice === "overwriteAll") overwriteAll = true;
+            else if (choice === "overwriteAll") { overwriteAll = true; overwritePaths.push(conflict.sourcePath); }
             else if (choice === "skip") skipPaths.push(conflict.sourcePath);
-            else if (choice === "skipAll") skipAll = true;
+            else if (choice === "skipAll") { skipAll = true; skipPaths.push(conflict.sourcePath); }
             else return null;
         }
         return { skipPaths, overwritePaths, overwriteAll };

@@ -73,7 +73,7 @@ function showAbout() {
     openModal({
         title: t("help.aboutTitle"),
         width: "min(560px, 92vw)",
-        body: t("help.aboutBody", { version: "3.7.18" }),
+        body: t("help.aboutBody", { version: "3.7.19" }),
         buttons: [{ label: "Close", value: true, primary: true, cancel: true }],
     });
 }
